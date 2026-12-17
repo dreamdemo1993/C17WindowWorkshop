@@ -49,8 +49,10 @@ internal class SidebarHookInstaller(private val module: XposedModule, private va
             val changeState = mainClass.declaredMethods.firstOrNull { method ->
                 method.name == "changeState" && method.parameterCount == 1 && method.parameterTypes[0] == stateClass
             } ?: mainClass.declaredMethods.firstOrNull { method ->
+                // 排除 setMState/setMLastState 等 setter，17.13 中真正的状态切换方法名为单字母（S）。
                 method.parameterCount == 1 && method.parameterTypes[0] == stateClass &&
-                    !java.lang.reflect.Modifier.isStatic(method.modifiers)
+                    !java.lang.reflect.Modifier.isStatic(method.modifiers) &&
+                    !method.name.startsWith("set") && !method.name.startsWith("get")
             }
 
             handles += module.hook(bind).setId("flyna.allapps.bind")
