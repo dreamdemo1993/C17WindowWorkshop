@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.os.UserManager
 import android.util.Log
 import io.github.mangi.flyna.config.ModulePreferences
+import io.github.mangi.flyna.hook.SettingsPush
 import io.github.mangi.flyna.config.PinnedTarget
 import io.github.mangi.flyna.config.PinnedTargetCodec
 import io.github.mangi.flyna.hook.ProcessConfiguration
@@ -76,6 +77,7 @@ internal class ColorOsSidebarEntryEndpoint(
             IntentFilter(ModulePreferences.ACTION_PINNED_TARGETS_CHANGED),
             Context.RECEIVER_EXPORTED,
         )
+        SettingsPush.register(service, configuration, log)
     }
 
     fun onUnbound(id: String?) { current?.takeIf { it.id == id }?.let(::finish) }

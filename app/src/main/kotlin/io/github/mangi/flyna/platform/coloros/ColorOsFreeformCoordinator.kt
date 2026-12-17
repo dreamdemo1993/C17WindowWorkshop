@@ -22,6 +22,7 @@ import io.github.mangi.flyna.gesture.CornerSide
 import io.github.mangi.flyna.platform.DisplayCornerGeometry
 import io.github.mangi.flyna.hook.ModuleEnvironmentState
 import io.github.mangi.flyna.hook.ProcessConfiguration
+import io.github.mangi.flyna.hook.SettingsPush
 import io.github.mangi.flyna.window.CornerRadialOverlayView
 import java.lang.reflect.Proxy
 import java.util.concurrent.ArrayBlockingQueue
@@ -121,6 +122,7 @@ internal class ColorOsFreeformCoordinator(
             entryCatalog.start()
             inputEndpoint.start()
             environmentState.start(context)
+            SettingsPush.register(context, configuration, logger)
             environmentState.observe { applySettings(configuration.snapshot) }
             registerPackageObserver()
             registerPinnedTargetsObserver()

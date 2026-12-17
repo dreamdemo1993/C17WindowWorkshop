@@ -100,6 +100,7 @@ internal class SystemUiCornerInputMonitor(
         feedbackHook = SystemUiNavigationFeedbackHook(context, module, configuration) { side ->
             bindings.containsKey(side) && canClaim(side)
         }.also { it.install(context.classLoader) }
+        SettingsPush.register(context, configuration) { priority, code, error -> module.log(priority, TAG, code, error) }
         environmentState.start(context)
         sideBackHook.install(context.classLoader)
         environmentState.observe { applySettings(configuration.snapshot) }

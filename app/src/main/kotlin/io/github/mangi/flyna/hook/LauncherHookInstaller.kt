@@ -305,6 +305,7 @@ internal class LauncherHookInstaller(
         if (environmentStarted) return
         environmentStarted = true
         val start = {
+            SettingsPush.register(owner, configuration) { priority, code, error -> module.log(priority, TAG, code, error) }
             availability.start(owner)
             environmentState.start(owner)
         }

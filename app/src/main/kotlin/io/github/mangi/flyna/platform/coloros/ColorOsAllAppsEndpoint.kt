@@ -21,6 +21,7 @@ import android.util.Log
 import io.github.mangi.flyna.config.ModuleSettingsSnapshot
 import io.github.mangi.flyna.hook.ProcessConfiguration
 import io.github.mangi.flyna.hook.ModuleEnvironmentState
+import io.github.mangi.flyna.hook.SettingsPush
 import io.github.mangi.flyna.window.AllAppsActionHandoff
 
 /** 受系统服务权限及 UID 双重约束的打开协议；图标、条目与执行对象始终留在侧边栏进程。 */
@@ -64,6 +65,10 @@ internal class ColorOsAllAppsEndpoint(
     }
 
     val binder: IBinder get() = messenger.binder
+
+    init {
+        SettingsPush.register(service, configuration, log)
+    }
 
     init {
         environment.start(service)

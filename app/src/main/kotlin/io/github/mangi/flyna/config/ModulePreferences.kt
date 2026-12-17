@@ -7,6 +7,10 @@ internal object ModulePreferences {
     const val GROUP = "module_runtime"
     const val ACTION_PINNED_TARGETS_CHANGED =
         "${BuildConfig.APPLICATION_ID}.action.PINNED_TARGETS_CHANGED"
+    /** 设置变更后由模块 App 推送给 Hook 进程的完整配置快照。 */
+    const val ACTION_SETTINGS_CHANGED =
+        "${BuildConfig.APPLICATION_ID}.action.SETTINGS_CHANGED"
+    const val EXTRA_SETTINGS_SNAPSHOT = "settings_snapshot"
     const val EXTRA_PINNED_TARGETS = "pinned_targets"
     const val EXTRA_PINS_SAVED = "pins_saved"
     const val EXTRA_MODULE_ENABLED = "module_enabled"

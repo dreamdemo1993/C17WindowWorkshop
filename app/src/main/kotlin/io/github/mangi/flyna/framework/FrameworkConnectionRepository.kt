@@ -8,6 +8,7 @@ import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import io.github.mangi.flyna.config.ModulePreferences
 import io.github.mangi.flyna.config.ModuleSettingsSnapshot
+import io.github.mangi.flyna.config.SettingsPushCodec
 import io.github.mangi.flyna.config.OutsideTapCloseMode
 import io.github.mangi.flyna.config.PinnedTarget
 import io.github.mangi.flyna.config.PinnedTargetCodec
@@ -180,6 +181,9 @@ internal class FrameworkConnectionRepository(private val context: Context) {
                 val confirmed = previous.copy(settings = next, isUpdating = false, issue = null)
                 activeConnection = connection.copy(confirmedState = confirmed)
                 mutableState.value = confirmed
+                // Hook 进程读取的 RemotePreferences 是进程内缓存且不跨进程回调，
+                // 落盘后立刻把完整快照推过去，设置改动（如面板缩放）才能即时生效。
+                pushSettingsToHooks(next)
                 if (next.pinsSaved != previous.settings.pinsSaved ||
                     next.pinnedTargets != previous.settings.pinnedTargets
                 ) {
@@ -188,6 +192,42 @@ internal class FrameworkConnectionRepository(private val context: Context) {
             } else {
                 isolateFailedConnection(connection, previous)
             }
+        }
+    }
+
+    private val SETTINGS_PUSH_TARGETS = arrayOf(
+        "android",
+        "com.android.systemui",
+        "com.android.launcher",
+        "com.coloros.smartsidebar",
+    )
+
+    private fun pushSettingsToHooks(settings: ModuleSettingsSnapshot) {
+        try {
+            var payload = SettingsPushCodec.encode(settings)
+            if (payload.length > SettingsPushCodec.MAX_PUSH_CHARS) {
+                // 自定义图标可能让载荷超出广播事务上限；优先保证其余设置能即时生效。
+                payload = SettingsPushCodec.encode(settings, includeToolIconOverrides = false)
+            }
+            if (payload.length > SettingsPushCodec.MAX_PUSH_CHARS) return
+            // 显式指定各 Hook 进程所在包名，避免隐式广播被厂商策略拦截；接收端按值去重。
+            for (target in SETTINGS_PUSH_TARGETS) {
+                runCatching {
+                    context.sendBroadcast(
+                        Intent(ModulePreferences.ACTION_SETTINGS_CHANGED)
+                            .setPackage(target)
+                            .putExtra(ModulePreferences.EXTRA_SETTINGS_SNAPSHOT, payload),
+                    )
+                }
+            }
+            runCatching {
+                context.sendBroadcast(
+                    Intent(ModulePreferences.ACTION_SETTINGS_CHANGED)
+                        .putExtra(ModulePreferences.EXTRA_SETTINGS_SNAPSHOT, payload),
+                )
+            }
+        } catch (_: RuntimeException) {
+            // 广播只是加速生效；远端偏好落盘仍是权威数据，失败不影响持久化。
         }
     }
 
