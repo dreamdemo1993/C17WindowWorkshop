@@ -31,6 +31,7 @@ internal object SettingsPushCodec {
                 triggerHorizontalDp = snapshot.triggerHorizontalDp,
                 triggerVerticalDp = snapshot.triggerVerticalDp,
                 panelScalePercent = snapshot.panelScalePercent,
+                radialRadiusPercent = snapshot.radialRadiusPercent,
                 pinsSaved = snapshot.pinsSaved,
                 pinnedTargets = if (snapshot.pinsSaved) {
                     PinnedTargetCodec.encodeList(snapshot.pinnedTargets)
@@ -65,6 +66,7 @@ internal object SettingsPushCodec {
             triggerHorizontalDp = ModulePreferences.coerceTriggerExtentDp(payload.triggerHorizontalDp),
             triggerVerticalDp = ModulePreferences.coerceTriggerExtentDp(payload.triggerVerticalDp),
             panelScalePercent = ModulePreferences.coercePanelScalePercent(payload.panelScalePercent),
+            radialRadiusPercent = ModulePreferences.coerceRadialRadiusPercent(payload.radialRadiusPercent),
             pinsSaved = payload.pinsSaved,
             pinnedTargets = if (payload.pinsSaved) {
                 PinnedTargetCodec.decodeList(payload.pinnedTargets)
@@ -93,6 +95,7 @@ internal object SettingsPushCodec {
         val triggerHorizontalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
         val triggerVerticalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
         val panelScalePercent: Int = ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
+        val radialRadiusPercent: Int = ModulePreferences.DEFAULT_RADIAL_RADIUS_PERCENT,
         val pinsSaved: Boolean = false,
         val pinnedTargets: String = "",
         val outsideTapCloseMode: Int = ModulePreferences.DEFAULT_OUTSIDE_TAP_CLOSE_MODE.storedValue,

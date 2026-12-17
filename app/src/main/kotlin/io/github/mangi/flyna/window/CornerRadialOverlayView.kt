@@ -81,6 +81,8 @@ internal class CornerRadialOverlayView(
     var moreSlotHidden: Boolean = false
     /** 「全部」面板缩放百分比；由协调器在 begin 前按设置赋值。 */
     var panelScalePercent: Int = 100
+    /** 扇形菜单图标距角落百分比；由协调器在 begin 前按设置赋值。 */
+    var radialRadiusPercent: Int = 100
 
     private var selectedIndex: Int? = null
 
@@ -446,6 +448,7 @@ internal class CornerRadialOverlayView(
                 panelItemCount = catalog.panelAppCount,
                 anchorOnLeft = side == CornerSide.Left,
                 panelScale = ModulePreferences.coercePanelScalePercent(panelScalePercent) / 100f,
+                radialRadiusScale = ModulePreferences.coerceRadialRadiusPercent(radialRadiusPercent) / 100f,
             )
         metrics = nextMetrics
         layout =

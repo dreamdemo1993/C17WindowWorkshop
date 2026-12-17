@@ -90,6 +90,8 @@ internal class FlynaViewModel(private val container: AppContainer) : ViewModel()
 
     fun setPanelScalePercent(percent: Int) = frameworkRepository.setPanelScalePercent(percent)
 
+    fun setRadialRadiusPercent(percent: Int) = frameworkRepository.setRadialRadiusPercent(percent)
+
     fun setOutsideTapCloseMode(mode: OutsideTapCloseMode) =
         frameworkRepository.setOutsideTapCloseMode(mode)
 

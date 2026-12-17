@@ -84,6 +84,8 @@
     <string name="trigger_vertical_title">热区纵向高度</string>
     <string name="trigger_vertical_summary">沿屏幕侧边的高度；直角边之一</string>
     <string name="percent_value">%1$d%%</string>
+    <string name="radial_radius_title">图标距离角落</string>
+    <string name="radial_radius_summary">扇形菜单 5 个图标到右下角的距离；调整后下次展开生效</string>
     <string name="panel_scale_title">面板缩放</string>
     <string name="panel_scale_summary">「全部」面板的大小；调整后下次打开生效</string>
     <string name="dp_value">%1$d dp</string>

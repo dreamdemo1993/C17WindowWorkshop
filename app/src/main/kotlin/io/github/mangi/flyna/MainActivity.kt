@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
                     onTriggerHorizontalChange = viewModel::setTriggerHorizontalDp,
                     onTriggerVerticalChange = viewModel::setTriggerVerticalDp,
                     onPanelScaleChange = viewModel::setPanelScalePercent,
+                    onRadialRadiusChange = viewModel::setRadialRadiusPercent,
                     onOutsideTapCloseModeChange = viewModel::setOutsideTapCloseMode,
                     onHandleSwipeUpToMiniEnabledChange = viewModel::setHandleSwipeUpToMiniEnabled,
                     onPauseInLandscapeChange = viewModel::setPauseInLandscape,

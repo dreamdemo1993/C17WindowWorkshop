@@ -87,6 +87,11 @@ internal class FrameworkConnectionRepository(private val context: Context) {
             it.copy(panelScalePercent = ModulePreferences.coercePanelScalePercent(percent))
         }
 
+    fun setRadialRadiusPercent(percent: Int) =
+        updateSettings {
+            it.copy(radialRadiusPercent = ModulePreferences.coerceRadialRadiusPercent(percent))
+        }
+
     fun setOutsideTapCloseMode(mode: OutsideTapCloseMode) =
         updateSettings { it.copy(outsideTapCloseMode = mode) }
 
@@ -129,6 +134,7 @@ internal class FrameworkConnectionRepository(private val context: Context) {
                 triggerHorizontalDp = ModulePreferences.coerceTriggerExtentDp(snapshot.triggerHorizontalDp),
                 triggerVerticalDp = ModulePreferences.coerceTriggerExtentDp(snapshot.triggerVerticalDp),
                 panelScalePercent = ModulePreferences.coercePanelScalePercent(snapshot.panelScalePercent),
+                radialRadiusPercent = ModulePreferences.coerceRadialRadiusPercent(snapshot.radialRadiusPercent),
                 pinnedTargets = PinnedTargetCodec.normalize(snapshot.pinnedTargets),
             )
         }

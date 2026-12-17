@@ -13,24 +13,31 @@ internal object RadialIconGeometry {
         density: Float,
         safeInsets: OverlaySafeInsets,
         itemCount: Int,
+        radiusScale: Float = 1f,
     ): RadialVisualMetrics {
         require(width.isFinite() && width > 0f && height.isFinite() && height > 0f)
         require(density.isFinite() && density > 0f)
         require(itemCount in 1..7)
+        require(radiusScale.isFinite() && radiusScale > 0f)
         val safeWidth = (width - safeInsets.left - safeInsets.right).coerceAtLeast(0f)
         val safeHeight = (height - safeInsets.top - safeInsets.bottom).coerceAtLeast(0f)
         val windowScale = (minOf(width, height) / density) / BASE_SHORT_EDGE_DP
         val pixelsPerBaseDp = density * windowScale
         // 为整个四分之一圆弧保留同一外缘，避免增删条目时安全区适配改变半径。
         // 外缘包含入场回摆和选中外圈；选中不改变图标大小。
+        val radiusDp = BASE_RADIUS_DP * radiusScale
         val requestedExtent =
-            (BASE_RADIUS_DP + BASE_ICON_DIAMETER_DP * 1.05f / 2f + BASE_ITEM_PADDING_DP +
+            (radiusDp + BASE_ICON_DIAMETER_DP * 1.05f / 2f + BASE_ITEM_PADDING_DP +
                 RadialEntryMotion.HORIZONTAL_OVERSHOOT_DP) * pixelsPerBaseDp
         val fitScale = minOf(1f, safeWidth / requestedExtent, safeHeight / requestedExtent)
         val unit = pixelsPerBaseDp * fitScale
-        val diameter = BASE_ICON_DIAMETER_DP * unit
+        // 半径缩小后相邻图标的弦长会变短；必要时同步收小直径，避免图标重叠。
+        val chordDp =
+            2f * radiusDp * kotlin.math.sin((Math.PI / 180.0 * 84.0 / itemCount) / 2.0).toFloat()
+        val maxDiameterDp = (chordDp - BASE_ITEM_PADDING_DP).coerceAtLeast(0f)
+        val diameter = minOf(BASE_ICON_DIAMETER_DP, maxDiameterDp) * unit
         return RadialVisualMetrics(
-            radius = BASE_RADIUS_DP * unit,
+            radius = radiusDp * unit,
             plateDiameter = diameter,
             iconDiameter = diameter,
             selectionEnterRadius = diameter * 0.9f,

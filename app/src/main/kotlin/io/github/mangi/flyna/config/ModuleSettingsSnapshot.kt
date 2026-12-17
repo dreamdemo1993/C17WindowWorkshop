@@ -15,6 +15,8 @@ internal data class ModuleSettingsSnapshot(
     val triggerVerticalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
     /** 「全部」面板整体缩放百分比。 */
     val panelScalePercent: Int = ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
+    /** 扇形菜单图标距离角落的百分比（100 为基线半径）。 */
+    val radialRadiusPercent: Int = ModulePreferences.DEFAULT_RADIAL_RADIUS_PERCENT,
     val pinsSaved: Boolean = false,
     val pinnedTargets: List<PinnedTarget> = emptyList(),
     val outsideTapCloseMode: OutsideTapCloseMode =
@@ -56,6 +58,10 @@ internal data class ModuleSettingsSnapshot(
             .putInt(
                 ModulePreferences.KEY_PANEL_SCALE_PERCENT,
                 ModulePreferences.coercePanelScalePercent(panelScalePercent),
+            )
+            .putInt(
+                ModulePreferences.KEY_RADIAL_RADIUS_PERCENT,
+                ModulePreferences.coerceRadialRadiusPercent(radialRadiusPercent),
             )
             .putInt(
                 ModulePreferences.KEY_OUTSIDE_TAP_CLOSE_MODE,
@@ -140,6 +146,13 @@ internal data class ModuleSettingsSnapshot(
                         ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
                     ),
                 )
+            val radialRadiusPercent =
+                ModulePreferences.coerceRadialRadiusPercent(
+                    preferences.getInt(
+                        ModulePreferences.KEY_RADIAL_RADIUS_PERCENT,
+                        ModulePreferences.DEFAULT_RADIAL_RADIUS_PERCENT,
+                    ),
+                )
             val outsideTapCloseMode =
                 OutsideTapCloseMode.fromStoredValue(
                     preferences.getInt(
@@ -169,6 +182,7 @@ internal data class ModuleSettingsSnapshot(
                 triggerHorizontalDp = triggerHorizontalDp,
                 triggerVerticalDp = triggerVerticalDp,
                 panelScalePercent = panelScalePercent,
+                radialRadiusPercent = radialRadiusPercent,
                 pinsSaved = pinsSaved,
                 pinnedTargets = pins,
                 outsideTapCloseMode = outsideTapCloseMode,

@@ -35,6 +35,7 @@ class SettingsBackupCodecTest {
             triggerHorizontalDp = 140,
             triggerVerticalDp = 60,
             panelScalePercent = 65,
+            radialRadiusPercent = 55,
             pinsSaved = true,
             pinnedTargets = listOf(
                 PinnedTarget.App("com.example.one", "com.example.one.MainActivity"),

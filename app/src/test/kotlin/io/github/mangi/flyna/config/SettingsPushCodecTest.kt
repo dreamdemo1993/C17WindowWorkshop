@@ -16,6 +16,7 @@ class SettingsPushCodecTest {
             triggerHorizontalDp = 140,
             triggerVerticalDp = 60,
             panelScalePercent = 65,
+            radialRadiusPercent = 55,
             pinsSaved = true,
             pinnedTargets = listOf(
                 PinnedTarget.App("com.example.app", "com.example.app.Main"),
@@ -46,10 +47,12 @@ class SettingsPushCodecTest {
             ModuleSettingsSnapshot(
                 cornerTriggerRangeDp = 999,
                 panelScalePercent = 5,
+                radialRadiusPercent = 999,
             ),
         )
         val decoded = SettingsPushCodec.decode(raw)!!
         assertEquals(ModulePreferences.MAX_CORNER_TRIGGER_RANGE_DP, decoded.cornerTriggerRangeDp)
         assertEquals(ModulePreferences.MIN_PANEL_SCALE_PERCENT, decoded.panelScalePercent)
+        assertEquals(ModulePreferences.MAX_RADIAL_RADIUS_PERCENT, decoded.radialRadiusPercent)
     }
 }

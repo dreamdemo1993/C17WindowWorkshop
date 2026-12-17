@@ -42,6 +42,7 @@ internal data class FlynaBackupPayload(
         val triggerHorizontalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
         val triggerVerticalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
         val panelScalePercent: Int = ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
+        val radialRadiusPercent: Int = ModulePreferences.DEFAULT_RADIAL_RADIUS_PERCENT,
         val pinsSaved: Boolean = false,
         val pinnedTargets: String = "",
         val outsideTapCloseMode: Int = ModulePreferences.DEFAULT_OUTSIDE_TAP_CLOSE_MODE.storedValue,
@@ -92,6 +93,7 @@ internal object SettingsBackupCodec {
                     triggerHorizontalDp = settings.triggerHorizontalDp,
                     triggerVerticalDp = settings.triggerVerticalDp,
                     panelScalePercent = settings.panelScalePercent,
+                    radialRadiusPercent = settings.radialRadiusPercent,
                     pinsSaved = settings.pinsSaved,
                     pinnedTargets = if (settings.pinsSaved) {
                         PinnedTargetCodec.encodeList(settings.pinnedTargets)
@@ -143,6 +145,7 @@ internal object SettingsBackupCodec {
                 triggerHorizontalDp = ModulePreferences.coerceTriggerExtentDp(m.triggerHorizontalDp),
                 triggerVerticalDp = ModulePreferences.coerceTriggerExtentDp(m.triggerVerticalDp),
                 panelScalePercent = ModulePreferences.coercePanelScalePercent(m.panelScalePercent),
+                radialRadiusPercent = ModulePreferences.coerceRadialRadiusPercent(m.radialRadiusPercent),
                 pinsSaved = m.pinsSaved,
                 pinnedTargets = targets,
                 outsideTapCloseMode = OutsideTapCloseMode.fromStoredValue(m.outsideTapCloseMode),

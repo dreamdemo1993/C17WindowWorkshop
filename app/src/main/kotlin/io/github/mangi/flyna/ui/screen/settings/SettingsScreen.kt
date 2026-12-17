@@ -82,6 +82,7 @@ internal fun SettingsScreen(
     onTriggerHorizontalChange: (Int) -> Unit,
     onTriggerVerticalChange: (Int) -> Unit,
     onPanelScaleChange: (Int) -> Unit,
+    onRadialRadiusChange: (Int) -> Unit,
     onOutsideTapCloseModeChange: (OutsideTapCloseMode) -> Unit,
     onHandleSwipeUpToMiniEnabledChange: (Boolean) -> Unit,
     onPauseInLandscapeChange: (Boolean) -> Unit,
@@ -245,6 +246,19 @@ internal fun SettingsScreen(
                             )
                         }
                     },
+                    CardItem("radialRadius") {
+                        PercentSliderPreference(
+                            icon = MiuixIcons.Glass.SwapSmallWindows,
+                            confirmedValue = state.settings.radialRadiusPercent,
+                            isUpdating = state.isUpdating,
+                            enabled = featuresEnabled,
+                            title = stringResource(R.string.radial_radius_title),
+                            summary = stringResource(R.string.radial_radius_summary),
+                            valueRange = ModulePreferences.MIN_RADIAL_RADIUS_PERCENT..ModulePreferences.MAX_RADIAL_RADIUS_PERCENT,
+                            coerce = ModulePreferences::coerceRadialRadiusPercent,
+                            onCommit = onRadialRadiusChange,
+                        )
+                    },
                     CardItem("panelScale") {
                         PercentSliderPreference(
                             icon = MiuixIcons.Glass.FullScreen,
@@ -253,6 +267,8 @@ internal fun SettingsScreen(
                             enabled = featuresEnabled,
                             title = stringResource(R.string.panel_scale_title),
                             summary = stringResource(R.string.panel_scale_summary),
+                            valueRange = ModulePreferences.MIN_PANEL_SCALE_PERCENT..ModulePreferences.MAX_PANEL_SCALE_PERCENT,
+                            coerce = ModulePreferences::coercePanelScalePercent,
                             onCommit = onPanelScaleChange,
                         )
                     },
@@ -435,6 +451,8 @@ private fun PercentSliderPreference(
     enabled: Boolean,
     title: String,
     summary: String,
+    valueRange: IntRange,
+    coerce: (Int) -> Int,
     onCommit: (Int) -> Unit,
 ) {
     var draftValue by rememberSaveable { mutableFloatStateOf(confirmedValue.toFloat()) }
@@ -442,13 +460,13 @@ private fun PercentSliderPreference(
     LaunchedEffect(confirmedValue, isUpdating, enabled) {
         if (!isDragging && !isUpdating) draftValue = confirmedValue.toFloat()
     }
-    val minDp = ModulePreferences.MIN_PANEL_SCALE_PERCENT
-    val maxDp = ModulePreferences.MAX_PANEL_SCALE_PERCENT
+    val minDp = valueRange.first
+    val maxDp = valueRange.last
     SliderPreference(
         value = draftValue,
         onValueChange = { value ->
             isDragging = true
-            draftValue = ModulePreferences.coercePanelScalePercent(value.roundToInt()).toFloat()
+            draftValue = coerce(value.roundToInt()).toFloat()
         },
         title = title,
         summary = summary,
@@ -459,7 +477,7 @@ private fun PercentSliderPreference(
         steps = (maxDp - minDp - 1).coerceAtLeast(0),
         onValueChangeFinished = {
             isDragging = false
-            val committed = ModulePreferences.coercePanelScalePercent(draftValue.roundToInt())
+            val committed = coerce(draftValue.roundToInt())
             draftValue = committed.toFloat()
             if (committed != confirmedValue) onCommit(committed)
         },

@@ -49,6 +49,35 @@ class RadialIconGeometryTest {
     }
 
     @Test
+    fun radiusPercentMovesIconsCloserWithoutOverlap() {
+        val baseline = fit(count = 5)
+        val closer = RadialIconGeometry.fit(400f, 890f, 1f, OverlaySafeInsets(), 5, radiusScale = 0.6f)
+        assertEquals(baseline.radius * 0.6f, closer.radius, 0.001f)
+        assertTrue(closer.iconDiameter <= baseline.iconDiameter)
+        assertTrue(closer.iconDiameter > baseline.iconDiameter * 0.8f)
+        val layout = RadialGeometry.layout(
+            CornerSide.Right, 400f, 890f, closer.radius, 5,
+        )
+        layout.itemCenters.forEach { center ->
+            val distance = hypot(center.x - 400f, center.y - 890f)
+            assertEquals(closer.radius, distance, 0.001f)
+        }
+        assertTrue(closer.radius < baseline.radius)
+        val overlapLayout = RadialIconGeometry.fit(400f, 890f, 1f, OverlaySafeInsets(), 7, radiusScale = 0.4f)
+        val overlapGeometry = RadialGeometry.layout(
+            CornerSide.Right, 400f, 890f, overlapLayout.radius, 7,
+        )
+        overlapGeometry.itemCenters.forEachIndexed { index, center ->
+            overlapGeometry.itemCenters.drop(index + 1).forEach { other ->
+                assertTrue(
+                    hypot(center.x - other.x, center.y - other.y) >=
+                        overlapLayout.iconDiameter + overlapLayout.itemPadding - 0.001f,
+                )
+            }
+        }
+    }
+
+    @Test
     fun rotationKeepsShortEdgeScale() {
         assertEquals(fit(400f, 890f), fit(890f, 400f))
     }

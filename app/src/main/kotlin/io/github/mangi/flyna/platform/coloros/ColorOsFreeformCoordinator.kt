@@ -177,7 +177,7 @@ internal class ColorOsFreeformCoordinator(
                 settings.pinnedTargets != lastSettings.pinnedTargets
         if (settings != lastSettings) {
             inputEndpoint.invalidate()
-            logger(Log.INFO, "COORDINATOR_SETTINGS_SCALE${settings.panelScalePercent}", null)
+            logger(Log.INFO, "COORDINATOR_SETTINGS_SCALE${settings.panelScalePercent}_RADIUS${settings.radialRadiusPercent}", null)
         }
         lastSettings = settings
         if (environmentState.isGestureAllowed(refreshKeyguard = true) && (settings.leftCornerEnabled || settings.rightCornerEnabled)) {
@@ -292,7 +292,12 @@ internal class ColorOsFreeformCoordinator(
             view = CornerRadialOverlayView(context, this)
             view.moreSlotHidden = lastSettings.radialMoreSlotHidden
             view.panelScalePercent = lastSettings.panelScalePercent
-            logger(Log.INFO, "OVERLAY_OPEN_SCALE${lastSettings.panelScalePercent}", null)
+            view.radialRadiusPercent = lastSettings.radialRadiusPercent
+            logger(
+                Log.INFO,
+                "OVERLAY_OPEN_SCALE${lastSettings.panelScalePercent}_RADIUS${lastSettings.radialRadiusPercent}",
+                null,
+            )
             view.begin(
                 side = side,
                 catalog = catalogSnapshot,

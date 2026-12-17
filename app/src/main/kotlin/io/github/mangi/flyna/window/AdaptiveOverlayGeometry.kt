@@ -82,6 +82,7 @@ internal object AdaptiveOverlayGeometry {
         panelItemCount: Int,
         anchorOnLeft: Boolean,
         panelScale: Float = 1f,
+        radialRadiusScale: Float = 1f,
     ): AdaptiveOverlayMetrics {
         require(width > 0f && height > 0f)
 
@@ -95,7 +96,7 @@ internal object AdaptiveOverlayGeometry {
         val panelReferenceRadius =
             min(shortEdge * PANEL_REFERENCE_WIDTH_FRACTION, safeHeight * PANEL_REFERENCE_HEIGHT_FRACTION)
                 .coerceAtLeast(plateDiameter * PANEL_REFERENCE_MIN_PLATE_DISTANCE)
-        val radial = RadialIconGeometry.fit(width, height, density, radialInsets, radialItemCount)
+        val radial = RadialIconGeometry.fit(width, height, density, radialInsets, radialItemCount, radialRadiusScale)
 
         val outerMargin = plateDiameter * OUTER_MARGIN_FRACTION
         val requestedContentHorizontalPadding = plateDiameter * PANEL_HORIZONTAL_PADDING_FRACTION

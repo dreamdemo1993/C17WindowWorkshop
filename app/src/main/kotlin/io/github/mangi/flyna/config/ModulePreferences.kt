@@ -27,6 +27,8 @@ internal object ModulePreferences {
     const val KEY_TRIGGER_VERTICAL_DP = "trigger_vertical_dp_v1"
     /** 「全部」面板整体缩放百分比（80 = 原尺寸的 80%）。 */
     const val KEY_PANEL_SCALE_PERCENT = "panel_scale_percent_v1"
+    /** 扇形菜单图标到角落的距离百分比（作用于径向半径）。 */
+    const val KEY_RADIAL_RADIUS_PERCENT = "radial_radius_percent_v1"
     const val KEY_PINNED_TARGETS = "corner_targets_v2"
     const val KEY_CORNER_PINS = "corner_pins_v1"
     const val KEY_OUTSIDE_TAP_CLOSE_MODE = "outside_tap_close_mode_v1"
@@ -45,6 +47,7 @@ internal object ModulePreferences {
     const val DEFAULT_RADIAL_MORE_SLOT_HIDDEN = false
     const val DEFAULT_CORNER_TRIGGER_RANGE_DP = 84
     const val DEFAULT_PANEL_SCALE_PERCENT = 80
+    const val DEFAULT_RADIAL_RADIUS_PERCENT = 80
     val DEFAULT_OUTSIDE_TAP_CLOSE_MODE = OutsideTapCloseMode.SingleTap
     const val DEFAULT_HANDLE_SWIPE_UP_TO_MINI_ENABLED = true
     const val DEFAULT_PAUSE_IN_LANDSCAPE = true
@@ -56,6 +59,8 @@ internal object ModulePreferences {
     const val MAX_TRIGGER_EXTENT_DP = MAX_CORNER_TRIGGER_RANGE_DP
     const val MIN_PANEL_SCALE_PERCENT = 50
     const val MAX_PANEL_SCALE_PERCENT = 100
+    const val MIN_RADIAL_RADIUS_PERCENT = 40
+    const val MAX_RADIAL_RADIUS_PERCENT = 120
     const val MAX_PINNED_APPS = 6
 
     /** 自定义工具图标的上限边长（px）：大于该尺寸等比缩小，小于该尺寸保持原样。 */
@@ -69,4 +74,7 @@ internal object ModulePreferences {
 
     fun coercePanelScalePercent(value: Int): Int =
         value.coerceIn(MIN_PANEL_SCALE_PERCENT, MAX_PANEL_SCALE_PERCENT)
+
+    fun coerceRadialRadiusPercent(value: Int): Int =
+        value.coerceIn(MIN_RADIAL_RADIUS_PERCENT, MAX_RADIAL_RADIUS_PERCENT)
 }
