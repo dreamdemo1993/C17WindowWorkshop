@@ -15,6 +15,7 @@ import androidx.core.graphics.drawable.toDrawable
 import io.github.mangi.flyna.BuildConfig
 import io.github.mangi.flyna.apps.AppSelectionPolicy
 import io.github.mangi.flyna.apps.SelectableEntry
+import io.github.mangi.flyna.apps.ToolIconOverrides
 import io.github.mangi.flyna.config.ModuleSettingsSnapshot
 import io.github.mangi.flyna.config.PinnedTarget
 import java.text.Collator
@@ -38,7 +39,8 @@ internal data class AppCatalogSnapshot(
 ) {
     fun matches(settings: ModuleSettingsSnapshot): Boolean =
         this.settings.pinsSaved == settings.pinsSaved &&
-            this.settings.pinnedTargets == settings.pinnedTargets
+            this.settings.pinnedTargets == settings.pinnedTargets &&
+            this.settings.toolIconOverrides == settings.toolIconOverrides
 }
 
 /** 目录查询只在后台执行；发布后的 Bitmap 与列表供手势热路径只读。 */
@@ -69,7 +71,8 @@ internal class ColorOsAppCatalog(
             val content =
                 if (cached != null && cached.revision == revision &&
                     cached.settings.pinsSaved == settings.pinsSaved &&
-                    cached.settings.pinnedTargets == settings.pinnedTargets
+                    cached.settings.pinnedTargets == settings.pinnedTargets &&
+                    cached.settings.toolIconOverrides == settings.toolIconOverrides
                 ) {
                     cached
                 } else {
@@ -204,7 +207,8 @@ internal class ColorOsAppCatalog(
         } else {
             sidebar?.icon?.toDrawable(context.resources)
         } ?: return null
-        val iconBitmap = try {
+        val overridden = ToolIconOverrides.iconFor(candidate.target, cachedContent?.settings?.toolIconOverrides.orEmpty())
+        val iconBitmap = overridden ?: try {
             iconRenderer.shapedIcon(sourceDrawable).toBitmap()
         } catch (_: RuntimeException) {
             sidebar?.icon ?: sourceDrawable.toBitmap()
@@ -221,10 +225,11 @@ internal class ColorOsAppCatalog(
     private fun buildPanelEntry(candidate: CandidateItem): RadialEntry? {
         val sidebar = candidate.sidebarEntry
         if (sidebar != null) {
+            val overridden = ToolIconOverrides.iconFor(candidate.target, cachedContent?.settings?.toolIconOverrides.orEmpty())
             return RadialEntry(
                 target = candidate.target,
                 label = candidate.label,
-                icon = sidebar.icon,
+                icon = overridden ?: sidebar.icon,
                 badge = sidebar.badge,
                 badgeLeftOffsetFraction = sidebar.badge?.leftOffsetFraction() ?: 0f,
             )

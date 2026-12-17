@@ -16,6 +16,9 @@ internal data class ModuleSettingsSnapshot(
         ModulePreferences.DEFAULT_HANDLE_SWIPE_UP_TO_MINI_ENABLED,
     val pauseInLandscape: Boolean = ModulePreferences.DEFAULT_PAUSE_IN_LANDSCAPE,
     val pauseInGameMode: Boolean = ModulePreferences.DEFAULT_PAUSE_IN_GAME_MODE,
+    val radialMoreSlotHidden: Boolean = ModulePreferences.DEFAULT_RADIAL_MORE_SLOT_HIDDEN,
+    /** 侧边栏工具图标自定义覆盖（`alias → Base64 PNG`），用 String 承载保证数据类相等性为值语义。 */
+    val toolIconOverrides: Map<String, String> = emptyMap(),
 ) {
     fun isPausedByEnvironment(landscape: Boolean, gameMode: Boolean): Boolean =
         (pauseInLandscape && landscape) || (pauseInGameMode && gameMode)
@@ -43,6 +46,18 @@ internal data class ModuleSettingsSnapshot(
                 ModulePreferences.KEY_HANDLE_SWIPE_UP_TO_MINI_ENABLED,
                 handleSwipeUpToMiniEnabled,
             )
+            .putBoolean(
+                ModulePreferences.KEY_RADIAL_MORE_SLOT_HIDDEN,
+                radialMoreSlotHidden,
+            )
+        if (toolIconOverrides.isEmpty()) {
+            editor.remove(ModulePreferences.KEY_TOOL_ICON_OVERRIDES)
+        } else {
+            editor.putString(
+                ModulePreferences.KEY_TOOL_ICON_OVERRIDES,
+                ToolIconOverrideCodec.encode(toolIconOverrides),
+            )
+        }
         if (pinsSaved) {
             editor.putString(
                 ModulePreferences.KEY_PINNED_TARGETS,
@@ -118,6 +133,13 @@ internal data class ModuleSettingsSnapshot(
                 pauseInGameMode = preferences.getBoolean(
                     ModulePreferences.KEY_PAUSE_IN_GAME_MODE,
                     ModulePreferences.DEFAULT_PAUSE_IN_GAME_MODE,
+                ),
+                radialMoreSlotHidden = preferences.getBoolean(
+                    ModulePreferences.KEY_RADIAL_MORE_SLOT_HIDDEN,
+                    ModulePreferences.DEFAULT_RADIAL_MORE_SLOT_HIDDEN,
+                ),
+                toolIconOverrides = ToolIconOverrideCodec.decode(
+                    preferences.getString(ModulePreferences.KEY_TOOL_ICON_OVERRIDES, null),
                 ),
             )
         }

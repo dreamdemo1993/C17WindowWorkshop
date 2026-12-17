@@ -82,6 +82,17 @@ internal class FrameworkConnectionRepository(private val context: Context) {
     fun setPauseInGameMode(enabled: Boolean) =
         updateSettings { it.copy(pauseInGameMode = enabled) }
 
+    fun setRadialMoreSlotHidden(hidden: Boolean) =
+        updateSettings { it.copy(radialMoreSlotHidden = hidden) }
+
+    /** 设置或清除某个侧边栏工具的自定义图标；encoded 为 null 时清除覆盖。 */
+    fun setToolIconOverride(alias: String, encoded: String?) =
+        updateSettings { settings ->
+            val next = settings.toolIconOverrides.toMutableMap()
+            if (encoded == null) next.remove(alias) else next[alias] = encoded
+            settings.copy(toolIconOverrides = next.toMap())
+        }
+
     fun setPinnedTargets(components: List<PinnedTarget>) =
         updateSettings {
             it.copy(

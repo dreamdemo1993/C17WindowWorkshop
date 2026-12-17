@@ -46,6 +46,22 @@ class ModuleSettingsSnapshotTest {
     }
 
     @Test
+    fun radialMoreHiddenAndToolIconOverridesRoundTrip() {
+        val preferences = InMemoryPreferences()
+        val overrides = mapOf("capture" to "iVBORw0KGgo=", "record" to "AAAA")
+        val snapshot = ModuleSettingsSnapshot(radialMoreSlotHidden = true, toolIconOverrides = overrides)
+        snapshot.writeTo(preferences.edit()).commit()
+        val restored = ModuleSettingsSnapshot.readFrom(preferences)
+        assertTrue(restored.radialMoreSlotHidden)
+        assertEquals(overrides, restored.toolIconOverrides)
+
+        ModuleSettingsSnapshot().writeTo(preferences.edit()).commit()
+        assertFalse(ModuleSettingsSnapshot.readFrom(preferences).radialMoreSlotHidden)
+        assertTrue(ModuleSettingsSnapshot.readFrom(preferences).toolIconOverrides.isEmpty())
+        assertFalse(preferences.contains(ModulePreferences.KEY_TOOL_ICON_OVERRIDES))
+    }
+
+    @Test
     fun missingKeysUseProductDefaults() {
         val snapshot = ModuleSettingsSnapshot.readFrom(InMemoryPreferences())
 

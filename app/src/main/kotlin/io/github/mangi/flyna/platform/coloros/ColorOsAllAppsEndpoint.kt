@@ -199,11 +199,16 @@ internal class ColorOsAllAppsEndpoint(
     }
 
     private fun prepare(id: String, deadline: Long, reply: Messenger) {
-        val target = visualTarget()
-        if ((target == null && !visualTargetPending()) || request != null || !environmentAllowed() ||
+        if (request != null || !environmentAllowed() ||
             !SidebarProtocol.isValidDeadline(deadline, SystemClock.uptimeMillis(), SidebarProtocol.PREPARE_TIMEOUT_MS)
         ) {
             send(reply, id, SidebarProtocol.ABORTED)
+            return
+        }
+        val target = visualTarget()
+        if (target == null && !visualTargetPending()) {
+            // 宿主结构无法定位（如 17.13 混淆后找不到目标方法）：交还控制权，由模块内置面板兜底。
+            send(reply, id, SidebarProtocol.CLEANED)
             return
         }
         val next = Request(id, deadline, reply)
@@ -247,7 +252,8 @@ internal class ColorOsAllAppsEndpoint(
                 content = ColorOsAllAppsContent(loader, target)
                 current.content = content
             } else if (!visualTargetPending()) {
-                finish(current, SidebarProtocol.ABORTED)
+                // 解析失败时按“原生面板不可用”清理，客户端据此降级到内置面板。
+                finish(current, SidebarProtocol.CLEANED)
                 return@safely
             }
         }

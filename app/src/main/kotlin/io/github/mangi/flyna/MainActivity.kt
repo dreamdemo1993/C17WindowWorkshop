@@ -114,6 +114,8 @@ class MainActivity : ComponentActivity() {
                     onHandleSwipeUpToMiniEnabledChange = viewModel::setHandleSwipeUpToMiniEnabled,
                     onPauseInLandscapeChange = viewModel::setPauseInLandscape,
                     onPauseInGameModeChange = viewModel::setPauseInGameMode,
+                    onRadialMoreSlotHiddenChange = viewModel::setRadialMoreSlotHidden,
+                    onToolIconOverrideChange = viewModel::setToolIconOverride,
                     onRequestScopes = viewModel::requestMissingScopes,
                     onPinnedTargetsChange = viewModel::setPinnedTargets,
                     onExportBackup = {

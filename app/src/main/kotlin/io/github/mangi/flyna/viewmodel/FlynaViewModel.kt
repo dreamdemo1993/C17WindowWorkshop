@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.mangi.flyna.apps.SelectableEntry
 import io.github.mangi.flyna.apps.SidebarCatalogState
+import io.github.mangi.flyna.apps.ToolIconOverrides
 import io.github.mangi.flyna.config.OutsideTapCloseMode
 import io.github.mangi.flyna.config.PinnedTarget
 import io.github.mangi.flyna.data.SettingsBackupCodec
@@ -18,8 +19,11 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 internal enum class BackupOutcome {
@@ -43,7 +47,29 @@ internal class FlynaViewModel(private val container: AppContainer) : ViewModel()
     val themeConfig: StateFlow<ThemeConfig> = appearancePreferences.themeConfig
     val navRailExpanded: StateFlow<Boolean> = appearancePreferences.navRailExpanded
     val apps: StateFlow<List<SelectableEntry>> = appRepository.apps
-    val sidebarCatalog: StateFlow<SidebarCatalogState> = sidebarRepository.state
+    // 目录条目图标按用户选择的工具图标覆盖替换，UI 各页共享同一份结果。
+    private var lastOverrideKey: Map<String, String>? = null
+    private var lastOverrideIcons: Map<String, android.graphics.Bitmap> = emptyMap()
+    val sidebarCatalog: StateFlow<SidebarCatalogState> =
+        combine(sidebarRepository.state, frameworkRepository.state) { catalog, framework ->
+            val overrides = framework.settings.toolIconOverrides
+            if (overrides.isEmpty() || catalog.entries.isEmpty()) {
+                catalog
+            } else {
+                if (lastOverrideKey != overrides) {
+                    lastOverrideKey = overrides
+                    lastOverrideIcons = overrides.mapNotNull { (alias, encoded) ->
+                        ToolIconOverrides.decode(encoded)?.let { alias to it }
+                    }.toMap()
+                }
+                catalog.copy(
+                    entries = catalog.entries.map { entry ->
+                        val icon = ToolIconOverrides.toolAlias(entry.target)?.let(lastOverrideIcons::get)
+                        if (icon == null) entry else entry.copy(icon = icon)
+                    },
+                )
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, sidebarRepository.state.value)
 
     private val mutableBackupEvents = MutableSharedFlow<BackupOutcome>(extraBufferCapacity = 1)
     val backupEvents: SharedFlow<BackupOutcome> = mutableBackupEvents.asSharedFlow()
@@ -66,6 +92,12 @@ internal class FlynaViewModel(private val container: AppContainer) : ViewModel()
     fun setPauseInLandscape(enabled: Boolean) = frameworkRepository.setPauseInLandscape(enabled)
 
     fun setPauseInGameMode(enabled: Boolean) = frameworkRepository.setPauseInGameMode(enabled)
+
+    fun setRadialMoreSlotHidden(hidden: Boolean) =
+        frameworkRepository.setRadialMoreSlotHidden(hidden)
+
+    fun setToolIconOverride(alias: String, encoded: String?) =
+        frameworkRepository.setToolIconOverride(alias, encoded)
 
     fun setPinnedTargets(targets: List<PinnedTarget>) = frameworkRepository.setPinnedTargets(targets)
 

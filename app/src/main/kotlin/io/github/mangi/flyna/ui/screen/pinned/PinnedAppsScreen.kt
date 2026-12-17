@@ -1,7 +1,10 @@
 package io.github.mangi.flyna.ui.screen.pinned
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +62,8 @@ import io.github.mangi.flyna.apps.PinnedCategoryTab
 import io.github.mangi.flyna.apps.SelectableEntry
 import io.github.mangi.flyna.apps.SidebarCatalogState
 import io.github.mangi.flyna.apps.SidebarCatalogStatus
+import io.github.mangi.flyna.apps.ToolIconEncoder
+import io.github.mangi.flyna.apps.ToolIconOverrides
 import io.github.mangi.flyna.apps.filterSelectableEntries
 import io.github.mangi.flyna.apps.partitionEntries
 import io.github.mangi.flyna.apps.togglePinnedTarget
@@ -76,6 +83,9 @@ import io.github.mangi.flyna.ui.component.horizontalCutoutPadding
 import io.github.mangi.flyna.ui.component.overScrollVertical
 import io.github.mangi.flyna.ui.component.rememberBlurBackdrop
 import io.github.mangi.flyna.ui.component.rememberIsWideScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -94,6 +104,7 @@ import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Close
+import top.yukonga.miuix.kmp.icon.glass.Edit
 import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.icon.glass.Search
 import top.yukonga.miuix.kmp.squircle.squircleBackground
@@ -111,6 +122,8 @@ internal fun PinnedAppsScreen(
     onRefreshCatalog: (Boolean) -> Unit,
     onCancelCatalog: () -> Unit,
     onPinnedTargetsChange: (List<PinnedTarget>) -> Unit,
+    /** 侧边栏工具自定义图标变更（alias → Base64 PNG；null 表示恢复默认）。 */
+    onToolIconOverrideChange: (String, String?) -> Unit,
 ) {
     val refreshCatalog by rememberUpdatedState(onRefreshCatalog)
     val cancelCatalog by rememberUpdatedState(onCancelCatalog)
@@ -121,6 +134,29 @@ internal fun PinnedAppsScreen(
 
     val allEntries = remember(apps, sidebarCatalog.entries) { apps + sidebarCatalog.entries }
     val entryByTarget = remember(allEntries) { allEntries.associateBy(SelectableEntry::target) }
+
+    val context = LocalContext.current
+    val iconEditScope = rememberCoroutineScope()
+    var iconEditTarget by remember { mutableStateOf<String?>(null) }
+    // 系统选图：按圆形裁剪 + 256px 上限重编码为 PNG 后写入覆盖。
+    val toolIconPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val alias = iconEditTarget
+            iconEditTarget = null
+            if (alias == null) return@rememberLauncherForActivityResult
+            iconEditScope.launch(Dispatchers.IO) {
+                val encoded = uri?.let { ToolIconEncoder.encode(context, it) }
+                if (encoded != null) {
+                    withContext(Dispatchers.Main) { onToolIconOverrideChange(alias, encoded) }
+                }
+            }
+        }
+    val editToolIcon: (String) -> Unit = { alias ->
+        iconEditTarget = alias
+        toolIconPicker.launch(arrayOf("image/*"))
+    }
+    val resetToolIcon: (String) -> Unit = { alias -> onToolIconOverrideChange(alias, null) }
+    val overriddenTools = state.settings.toolIconOverrides.keys
 
     var selectedTab by remember { mutableStateOf(PinnedCategoryTab.Apps) }
     var searchExpanded by remember { mutableStateOf(false) }
@@ -311,6 +347,9 @@ internal fun PinnedAppsScreen(
                         canChangeSettings = state.canChangeSettings,
                         sidebarReady = sidebarCatalog.status == SidebarCatalogStatus.Ready,
                         onToggle = handleToggle,
+                        onEditIcon = editToolIcon,
+                        onResetIcon = resetToolIcon,
+                        overriddenTools = overriddenTools,
                     )
                 }
             }
@@ -340,6 +379,9 @@ internal fun PinnedAppsScreen(
             blurEnabled = blurEnabled,
             onDismiss = { searchExpanded = false },
             onToggle = handleToggle,
+            onEditIcon = editToolIcon,
+            onResetIcon = resetToolIcon,
+            overriddenTools = overriddenTools,
         )
     }
 }
@@ -353,6 +395,9 @@ private fun LazyListScope.candidateCardRows(
     canChangeSettings: Boolean,
     sidebarReady: Boolean,
     onToggle: (SelectableEntry) -> Unit,
+    onEditIcon: (String) -> Unit,
+    onResetIcon: (String) -> Unit,
+    overriddenTools: Set<String>,
 ) {
     itemsIndexed(
         items = rows,
@@ -392,12 +437,15 @@ private fun LazyListScope.candidateCardRows(
                 if (entry != null) {
                     val added = entry.target in addedSet
                     val entryReady = entry.target is PinnedTarget.App || sidebarReady
+                    val toolAlias = ToolIconOverrides.toolAlias(entry.target)
                     CandidateGridItem(
                         entry = entry,
                         added = added,
                         atLimit = atLimit,
                         enabled = canChangeSettings && (added || entryReady),
                         onClick = { onToggle(entry) },
+                        onEditIcon = toolAlias?.let { alias -> { onEditIcon(alias) } },
+                        onResetIcon = toolAlias?.takeIf { it in overriddenTools }?.let { alias -> { onResetIcon(alias) } },
                         modifier = Modifier.weight(1f),
                     )
                 } else {
@@ -465,6 +513,8 @@ private fun CandidateGridItem(
     atLimit: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    onEditIcon: (() -> Unit)?,
+    onResetIcon: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MiuixTheme.colorScheme
@@ -500,6 +550,29 @@ private fun CandidateGridItem(
                 size = PinnedIconSize,
                 modifier = Modifier.graphicsLayer { alpha = if (added) 0.72f else 1f },
             )
+            if (onEditIcon != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .size(20.dp)
+                        .squircleBackground(scheme.secondaryContainer, 10.dp)
+                        .combinedClickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            onClick = onEditIcon,
+                            onLongClick = onResetIcon ?: onEditIcon,
+                        )
+                        .padding(3.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Glass.Edit,
+                        contentDescription = stringResource(R.string.tool_icon_edit_action),
+                        modifier = Modifier.size(14.dp),
+                        tint = scheme.onSurfaceContainer,
+                    )
+                }
+            }
             if (added) {
                 Box(
                     modifier = Modifier
@@ -620,6 +693,9 @@ private fun PinnedSearchOverlay(
     blurEnabled: Boolean,
     onDismiss: () -> Unit,
     onToggle: (SelectableEntry) -> Unit,
+    onEditIcon: (String) -> Unit,
+    onResetIcon: (String) -> Unit,
+    overriddenTools: Set<String>,
 ) {
     val searchListState = rememberLazyListState()
     val searchTopInsets = WindowInsets.systemBars
@@ -699,6 +775,9 @@ private fun PinnedSearchOverlay(
                     canChangeSettings = canChangeSettings,
                     sidebarReady = sidebarReady,
                     onToggle = onToggle,
+                    onEditIcon = onEditIcon,
+                    onResetIcon = onResetIcon,
+                    overriddenTools = overriddenTools,
                 )
             }
         }

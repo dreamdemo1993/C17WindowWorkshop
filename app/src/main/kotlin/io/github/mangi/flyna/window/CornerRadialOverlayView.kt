@@ -76,6 +76,9 @@ internal class CornerRadialOverlayView(
     private var side = CornerSide.Right
     private var latestX = 0f
     private var latestY = 0f
+    /** 是否隐藏扇形尾端的「更多」（三个点）按钮；由协调器在 begin 前按设置赋值。 */
+    var moreSlotHidden: Boolean = false
+
     private var selectedIndex: Int? = null
 
     private var animationsEnabled = ValueAnimator.areAnimatorsEnabled()
@@ -144,7 +147,7 @@ internal class CornerRadialOverlayView(
         handoffMetrics = null
         panelProgress = 0f
         exitProgress = 0f
-        resetSelectionRings(catalog.radialApps.size + 1)
+        resetSelectionRings(catalog.radialApps.size + moreSlotCount())
 
         // 挂载前先同步当前窗口尺寸与 Insets，避免首帧与 Insets 到达后圆心位置跳变。
         val windowMetrics = context.getSystemService(WindowManager::class.java)?.currentWindowMetrics
@@ -191,6 +194,12 @@ internal class CornerRadialOverlayView(
         updateGestureFromLatestPoint()
         return selectedIndex
     }
+
+    /**
+     * 「更多」槽位占用一个扇形槽；隐藏后应用直接按 itemCount 均布 84°。
+     * 若没有任何应用可显示，保留「更多」作为唯一入口，避免整个扇形为空。
+     */
+    private fun moreSlotCount(): Int = if (moreSlotHidden && catalog.radialApps.isNotEmpty()) 0 else 1
 
     fun finishGesture() {
         val selection = selectedIndex
@@ -424,7 +433,7 @@ internal class CornerRadialOverlayView(
                 safeInsets = safeInsets,
                 systemIconSize = systemIconSize(),
                 density = resources.displayMetrics.density,
-                radialItemCount = catalog.radialApps.size + 1,
+                radialItemCount = catalog.radialApps.size + moreSlotCount(),
                 radialInsets = radialInsets,
                 fontScale = resources.configuration.fontScale,
                 panelItemCount = catalog.panelAppCount,
@@ -439,7 +448,7 @@ internal class CornerRadialOverlayView(
                 offsetX = radialInsets.left,
                 offsetY = radialInsets.top,
                 radius = nextMetrics.radial.radius,
-                itemCount = catalog.radialApps.size + 1,
+                itemCount = catalog.radialApps.size + moreSlotCount(),
             )
         if (!panelMode && !dismissing) updateGestureFromLatestPoint()
         radialCanvas.invalidate()

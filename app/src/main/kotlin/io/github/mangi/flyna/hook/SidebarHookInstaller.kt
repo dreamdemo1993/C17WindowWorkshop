@@ -14,6 +14,7 @@ import io.github.mangi.flyna.platform.coloros.ColorOsAllAppsContent
 import io.github.mangi.flyna.platform.coloros.ColorOsAllAppsEndpoint
 import io.github.mangi.flyna.platform.coloros.ColorOsSidebarEntryEndpoint
 import io.github.mangi.flyna.platform.coloros.ColorOsSidebarTarget
+import io.github.mangi.flyna.platform.coloros.SidebarEntryAccess
 import io.github.mangi.flyna.platform.coloros.SidebarEntryProtocol
 import io.github.mangi.flyna.platform.coloros.ColorOsSidebarVisualTarget
 import java.io.File
@@ -43,7 +44,14 @@ internal class SidebarHookInstaller(private val module: XposedModule, private va
             val adapter = allClass.getDeclaredMethod("getAllAppAdapter")
             require(adapter.returnType.name == ColorOsAllAppsContent.ADAPTER_CLASS)
             val mainClass = loader.loadClass(ColorOsAllAppsContent.MAIN_CLASS)
-            val changeState = mainClass.getDeclaredMethod("changeState", loader.loadClass("${ColorOsAllAppsContent.MAIN_CLASS}\$State"))
+            // 17.13 起状态切换方法被 R8 改名（如 S(State)）；按参数类型探测，缺失时跳过该 hook 而不是整批回滚。
+            val stateClass = loader.loadClass("${ColorOsAllAppsContent.MAIN_CLASS}\$State")
+            val changeState = mainClass.declaredMethods.firstOrNull { method ->
+                method.name == "changeState" && method.parameterCount == 1 && method.parameterTypes[0] == stateClass
+            } ?: mainClass.declaredMethods.firstOrNull { method ->
+                method.parameterCount == 1 && method.parameterTypes[0] == stateClass &&
+                    !java.lang.reflect.Modifier.isStatic(method.modifiers)
+            }
 
             handles += module.hook(bind).setId("flyna.allapps.bind")
                 .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
@@ -109,14 +117,22 @@ internal class SidebarHookInstaller(private val module: XposedModule, private va
                         result
                     }
             }
-            handles += module.hook(changeState).setId("flyna.allapps.native_state")
-                .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
-                    val original = chain.proceed()
-                    endpoint?.onNativeSidebarState((chain.getArg(0) as? Enum<*>)?.name)
-                    original
-                }
+            if (changeState != null) {
+                handles += module.hook(changeState).setId("flyna.allapps.native_state")
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
+                        val original = chain.proceed()
+                        SidebarEntryAccess.stateName(chain.getArg(0))?.let { endpoint?.onNativeSidebarState(it) }
+                        original
+                    }
+            }
             log(Log.INFO, "ALL_APPS_BRIDGE_INSTALLED", null)
-            resolveVisualTarget(loader, applicationInfo)
+            // 17.13 起宿主重构了全部面板内部结构（DexKit 锚点与 SearchHelper 均失效），
+            // 直接跳过旧版视觉目标解析，让“更多”按钮走内置面板，避免等待后无响应。
+            if (hasLegacyEntryApi(loader)) {
+                resolveVisualTarget(loader, applicationInfo)
+            } else {
+                log(Log.INFO, "ALL_APPS_BUILTIN_PANEL_FALLBACK", null)
+            }
         } catch (exception: ReflectiveOperationException) {
             handles.forEach { it.unhook() }
             log(Log.WARN, "ALL_APPS_SIGNATURE_UNAVAILABLE", exception)
@@ -127,6 +143,14 @@ internal class SidebarHookInstaller(private val module: XposedModule, private va
             handles.forEach { it.unhook() }
             log(Log.WARN, "ALL_APPS_LINKAGE_FAILED", error)
         }
+    }
+
+    private fun hasLegacyEntryApi(loader: ClassLoader): Boolean = try {
+        loader.loadClass("com.oplus.smartsidebar.panelview.edgepanel.data.entrybeans.EntryBeanHelper")
+            .getDeclaredMethod("getActiveInstance")
+        true
+    } catch (_: ReflectiveOperationException) {
+        false
     }
 
     private fun resolveVisualTarget(loader: ClassLoader, info: ApplicationInfo) {

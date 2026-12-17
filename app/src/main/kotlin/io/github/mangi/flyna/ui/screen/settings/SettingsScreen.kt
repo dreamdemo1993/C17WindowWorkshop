@@ -80,6 +80,7 @@ internal fun SettingsScreen(
     onHandleSwipeUpToMiniEnabledChange: (Boolean) -> Unit,
     onPauseInLandscapeChange: (Boolean) -> Unit,
     onPauseInGameModeChange: (Boolean) -> Unit,
+    onRadialMoreSlotHiddenChange: (Boolean) -> Unit,
     onNavigateTheme: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
@@ -250,6 +251,16 @@ internal fun SettingsScreen(
                             title = stringResource(R.string.pause_in_game_mode_title),
                             enabled = featuresEnabled,
                             startAction = { SettingIcon(MiuixIcons.Glass.GameConsole, featuresEnabled) },
+                        )
+                    },
+                    CardItem("radialMoreHidden") {
+                        SwitchPreference(
+                            checked = state.settings.radialMoreSlotHidden,
+                            onCheckedChange = onRadialMoreSlotHiddenChange,
+                            title = stringResource(R.string.radial_more_hidden_title),
+                            summary = stringResource(R.string.radial_more_hidden_summary),
+                            enabled = featuresEnabled,
+                            startAction = { SettingIcon(MiuixIcons.Glass.IcSmallWindow, featuresEnabled) },
                         )
                     },
                 ),

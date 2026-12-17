@@ -285,6 +285,7 @@ internal class ColorOsFreeformCoordinator(
         var view: CornerRadialOverlayView? = null
         try {
             view = CornerRadialOverlayView(context, this)
+            view.moreSlotHidden = lastSettings.radialMoreSlotHidden
             view.begin(
                 side = side,
                 catalog = catalogSnapshot,

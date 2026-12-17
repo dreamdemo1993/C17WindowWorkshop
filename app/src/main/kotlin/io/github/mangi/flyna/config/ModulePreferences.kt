@@ -22,8 +22,16 @@ internal object ModulePreferences {
     const val KEY_HANDLE_SWIPE_UP_TO_MINI_ENABLED = "handle_swipe_up_to_mini_enabled"
     const val KEY_PAUSE_IN_LANDSCAPE = "pause_in_landscape"
     const val KEY_PAUSE_IN_GAME_MODE = "pause_in_game_mode"
+
+    /** 隐藏扇形菜单贴角的「更多」（三个点）按钮；隐藏后应用直接从 0 号槽起均布。 */
+    const val KEY_RADIAL_MORE_SLOT_HIDDEN = "radial_more_slot_hidden_v1"
+
+    /** 侧边栏工具图标自定义覆盖（`alias → Base64 PNG`，协议见 [ToolIconOverrideCodec]）。 */
+    const val KEY_TOOL_ICON_OVERRIDES = "tool_icon_overrides_v1"
+
     const val DEFAULT_ENABLED = false
     const val DEFAULT_CORNER_ENABLED = true
+    const val DEFAULT_RADIAL_MORE_SLOT_HIDDEN = false
     const val DEFAULT_CORNER_ARC_LENGTH_DP = 84
     const val DEFAULT_CORNER_ARC_WIDTH_DP = 12
     val DEFAULT_OUTSIDE_TAP_CLOSE_MODE = OutsideTapCloseMode.SingleTap
@@ -35,6 +43,9 @@ internal object ModulePreferences {
     const val MIN_CORNER_ARC_WIDTH_DP = 4
     const val MAX_CORNER_ARC_WIDTH_DP = 24
     const val MAX_PINNED_APPS = 6
+
+    /** 自定义工具图标的上限边长（px）：大于该尺寸等比缩小，小于该尺寸保持原样。 */
+    const val TOOL_ICON_PX = 256
 
     fun coerceCornerArcLengthDp(value: Int): Int =
         value.coerceIn(MIN_CORNER_ARC_LENGTH_DP, MAX_CORNER_ARC_LENGTH_DP)
