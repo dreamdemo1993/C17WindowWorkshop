@@ -6,13 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.LauncherApps
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Rect
-import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.Drawable
 import android.os.Process
-import androidx.core.graphics.createBitmap
 import io.github.mangi.flyna.config.PinnedTarget
 import java.text.Collator
 import java.util.Locale
@@ -75,7 +69,11 @@ internal class LauncherAppRepository(private val context: Context) {
                                 target = PinnedTarget.App(info.componentName.packageName, info.componentName.className),
                                 packageName = info.componentName.packageName,
                                 label = info.label?.toString()?.trim().orEmpty().ifEmpty { info.componentName.packageName },
-                                icon = info.getBadgedIcon(iconDensity).toFullBleedBitmap(),
+                                icon = AppIconFactory.fromDrawable(
+                                    context.resources,
+                                    info.getBadgedIcon(iconDensity),
+                                    (ICON_CACHE_SIZE_DP * context.resources.displayMetrics.density).roundToInt().coerceAtLeast(1),
+                                ),
                             )
                         } catch (_: RuntimeException) {
                             null
@@ -87,69 +85,8 @@ internal class LauncherAppRepository(private val context: Context) {
         }
     }
 
-    /**
-     * 对 AdaptiveIconDrawable 直接绘制铺满的背景层与前景层，跳过 ROM 默认的圆角矩形外框遮罩，
-     * 使 UI 层按 CircleShape 裁切时呈现饱满正圆（避免圆角矩形与圆形叠加产生八边形切角）。
-     */
-    private fun Drawable.toFullBleedBitmap(): Bitmap {
-        val targetSize = (ICON_CACHE_SIZE_DP * context.resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
-        val result = createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(result)
-        if (this is AdaptiveIconDrawable) {
-            val copy = (constantState?.newDrawable(context.resources)?.mutate() as? AdaptiveIconDrawable) ?: this
-            copy.setBounds(0, 0, targetSize, targetSize)
-            val center = targetSize / 2
-            val halfSpan = (targetSize / ADAPTIVE_VIEWPORT_DIVISOR).roundToInt()
-            val fullLayerBounds = Rect(center - halfSpan, center - halfSpan, center + halfSpan, center + halfSpan)
-            copy.background?.let { bg ->
-                val b = bg.bounds
-                if (b.isEmpty || b.left > 0 || b.top > 0 || b.right < targetSize || b.bottom < targetSize) {
-                    bg.bounds = fullLayerBounds
-                }
-                bg.draw(canvas)
-            }
-            copy.foreground?.let { fg ->
-                val b = fg.bounds
-                if (b.isEmpty) {
-                    fg.bounds = fullLayerBounds
-                } else {
-                    // ColorOS 对包装的传统图标会将 foreground 边界置为 (0, 0, w, h) 再于 hookDraw 中平移居中；
-                    // 跳过 hookDraw 直接绘制时需按当前画布显式居中，同时保留系统算好的缩放宽高。
-                    val w = b.width()
-                    val h = b.height()
-                    val left = (targetSize - w) / 2
-                    val top = (targetSize - h) / 2
-                    if (b.left != left || b.top != top) {
-                        fg.setBounds(left, top, left + w, top + h)
-                    }
-                }
-                fg.draw(canvas)
-            }
-            return result
-        }
-        val srcWidth = intrinsicWidth
-        val srcHeight = intrinsicHeight
-        val drawWidth: Int
-        val drawHeight: Int
-        if (srcWidth > 0 && srcHeight > 0 && srcWidth != srcHeight) {
-            val scale = minOf(targetSize.toFloat() / srcWidth, targetSize.toFloat() / srcHeight)
-            drawWidth = (srcWidth * scale).roundToInt().coerceIn(1, targetSize)
-            drawHeight = (srcHeight * scale).roundToInt().coerceIn(1, targetSize)
-        } else {
-            drawWidth = targetSize
-            drawHeight = targetSize
-        }
-        val left = (targetSize - drawWidth) / 2
-        val top = (targetSize - drawHeight) / 2
-        setBounds(left, top, left + drawWidth, top + drawHeight)
-        draw(canvas)
-        return result
-    }
-
     private companion object {
         const val THREAD_NAME = "Flyna-AppCatalog"
         const val ICON_CACHE_SIZE_DP = 56f
-        // AOSP AdaptiveIconDrawable 标准 108dp 图层到 72dp 可见视口的换算因子（4 / 3）。
-        const val ADAPTIVE_VIEWPORT_DIVISOR = 1.3333334f
     }
 }

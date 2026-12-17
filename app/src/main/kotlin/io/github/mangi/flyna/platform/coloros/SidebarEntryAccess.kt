@@ -209,6 +209,26 @@ private class ModernSidebarEntryAccess(loader: ClassLoader) : SidebarEntryAccess
     private val shortcutProxyDataMethod = shortcutProxyField.type.getMethod("f")
     private val routeLaunch = routeClass.getMethod("f", beanClass)
 
+    // 17.13 的点击分发（AllAppPanelView 侧）：type 2 走 PageRoutUtils.f，
+    // type 1（快捷方式）与 type 0（系统工具）走 defpackage.j32 的 v21 任务。
+    private val toolHelperClass = loader.loadClass("com.oplus.smartsidebar.panelview.edgepanel.data.entrybeans.ToolEntryHelper")
+    private val toolHelperField = toolHelperClass.getField("b")
+    private val toolLookup = toolHelperClass.getMethod("a", String::class.java)
+    private val absToolClass = loader.loadClass("com.oplus.smartsidebar.panelview.edgepanel.data.entrybeans.models.tools.AbsTool")
+    private val absToolPositionField = absToolClass.getField("g")
+    private val absToolHandle = absToolClass.getMethod("k")
+    private val itemBeanClickIndexField = beanClass.getField("o")
+    private val shortcutDispatchClass = runCatching { loader.loadClass("defpackage.j32") }.getOrNull()
+    private val shortcutDispatchCtor = shortcutDispatchClass?.let { runCatching { it.getDeclaredConstructor(Int::class.javaPrimitiveType) }.getOrNull() }
+    private val shortcutDispatchBeanField = shortcutDispatchClass?.let { runCatching { it.getField("b") }.getOrNull() }
+    private val shortcutDispatchInvoke = shortcutDispatchClass?.let { runCatching { it.getMethod("mo84invoke") }.getOrNull() }
+    private val v21Class = runCatching { loader.loadClass("defpackage.v21") }.getOrNull()
+    private val threadUtilPost = runCatching {
+        val threadUtil = loader.loadClass("com.oplus.smartsidebar.utils.ThreadUtilKt")
+        val v21 = loader.loadClass("defpackage.v21")
+        threadUtil.getMethod("b", v21)
+    }.getOrNull()
+
     private val shortcutHelperField = shortcutHelperClass.getField("h")
     private val shortcutLookup = shortcutHelperClass.getMethod("a", String::class.java)
     private val shortcutIconField = shortcutClass.getField("c")
@@ -284,10 +304,94 @@ private class ModernSidebarEntryAccess(loader: ClassLoader) : SidebarEntryAccess
 
     override fun iconRes(bean: Any): Int = iconField.getInt(bean)
 
-    override fun launch(bean: Any, kind: PinnedTarget.Kind): Boolean {
-        routeLaunch.call(null, bean)
+    override fun launch(bean: Any, kind: PinnedTarget.Kind): Boolean = when (kind) {
+        PinnedTarget.Kind.Tool -> launchTool(bean)
+        PinnedTarget.Kind.Shortcut -> launchShortcut(bean)
+        PinnedTarget.Kind.AppEntry, PinnedTarget.Kind.CloneApp -> {
+            routeLaunch.call(null, bean)
+            true
+        }
+    }
+
+    /** 系统工具：与宿主一致，取 ToolEntryHelper 中对应 AbsTool 并触发 handle()。 */
+    private fun launchTool(bean: Any): Boolean {
+        val helper = toolHelperField.get(null) ?: return false
+        val alias = aliasField.get(bean) as? String ?: return false
+        val tool = toolLookup.call(helper, alias) ?: return false
+        absToolPositionField.setInt(tool, itemBeanClickIndexField.getInt(bean))
+        // 宿主在后台任务中触发工具 handle()（截图/录屏等会先等界面退出），这里保持同样的调度。
+        postSidebarTask { absToolHandle.call(tool) }
         return true
     }
+
+    /** 快捷方式：与宿主一致，走 defpackage.j32 的 v21 任务；缺失时退回直接调用系统快捷方式接口。 */
+    private fun launchShortcut(bean: Any): Boolean {
+        val dispatcher = shortcutDispatchCtor?.newInstance(0)
+        if (dispatcher != null && shortcutDispatchBeanField != null) {
+            shortcutDispatchBeanField.set(dispatcher, bean)
+            val invoke = shortcutDispatchInvoke
+            if (invoke != null) {
+                if (threadUtilPost != null) {
+                    threadUtilPost.call(null, dispatcher)
+                } else {
+                    invoke.call(dispatcher)
+                }
+                return true
+            }
+        }
+        return launchShortcutDirect(bean)
+    }
+
+    /** 通过宿主的 v21 接口投递到其后台调度线程；不可用时直接执行。 */
+    private fun postSidebarTask(action: () -> Unit) {
+        val post = threadUtilPost
+        val v21 = v21Class
+        if (post == null || v21 == null) {
+            action()
+            return
+        }
+        try {
+            val proxy = java.lang.reflect.Proxy.newProxyInstance(v21.classLoader, arrayOf(v21)) { _, method, _ ->
+                when (method.name) {
+                    "mo84invoke" -> { action(); null }
+                    "toString" -> "FlynaSidebarTask"
+                    "hashCode" -> System.identityHashCode(this)
+                    "equals" -> false
+                    else -> null
+                }
+            }
+            post.call(null, proxy)
+        } catch (_: RuntimeException) {
+            action()
+        }
+    }
+
+    private fun launchShortcutDirect(bean: Any): Boolean = runCatching {
+        val pkg = pkgField.get(bean) as? String ?: return false
+        val alias = aliasField.get(bean) as? String ?: return false
+        val userId = userIdField.getInt(bean)
+        var shortcutId = alias
+        val prefix = pkg + "_"
+        if (shortcutId.startsWith(prefix)) shortcutId = shortcutId.substring(prefix.length)
+        shortcutId = shortcutId.substringBefore("#999")
+        val bundle = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle()
+        bundle.putBoolean("android.pendingIntent.backgroundActivityAllowedByPermission", true)
+        bundle.putInt("android.pendingIntent.backgroundActivityAllowed", 3)
+        val userHandle = android.os.UserHandle::class.java
+            .getConstructor(Int::class.javaPrimitiveType)
+            .newInstance(userId)
+        val managerClass = Class.forName("android.content.pm.OplusLauncherAppsManager")
+        val manager = managerClass.getMethod("getInstance").invoke(null)
+        managerClass.getMethod(
+            "startShortcut",
+            String::class.java,
+            String::class.java,
+            android.graphics.Rect::class.java,
+            android.os.Bundle::class.java,
+            android.os.UserHandle::class.java,
+        ).invoke(manager, pkg, shortcutId, null, bundle, userHandle)
+        true
+    }.getOrDefault(false)
 
     override fun toolIconDrawable(context: Context, bean: Any): Drawable? {
         val id = iconField.getInt(bean)

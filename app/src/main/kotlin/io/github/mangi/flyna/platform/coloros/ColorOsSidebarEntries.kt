@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
+import io.github.mangi.flyna.apps.AppIconFactory
 import io.github.mangi.flyna.apps.SelectableEntry
 import io.github.mangi.flyna.config.PinnedTarget
 
@@ -67,7 +68,7 @@ internal class ColorOsSidebarEntries(private val context: Context, loader: Class
         } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
             context.packageManager.defaultActivityIcon
         }
-        return source.toIconBitmap()
+        return AppIconFactory.fromDrawable(context.resources, source, SidebarEntryProtocol.ICON_SIZE)
     }
 
     private fun decodeShortcut(bytes: ByteArray?): Bitmap? {

@@ -191,9 +191,12 @@ internal class ColorOsSidebarEntryEndpoint(
         service.getSystemService(UserManager::class.java)?.isUserUnlocked == true &&
         service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
 
+    /**
+     * 内置“全部”面板也会展示未固定的侧边栏工具/快捷方式，因此这里只要求配置启用且属于当前用户；
+     * 具体目标必须能在侧边栏目录中解析出来（见 [ColorOsSidebarEntries.launch]）。
+     */
     private fun launchAllowed(target: PinnedTarget.Sidebar): Boolean = allowed() &&
-        target.userId == (Process.myUid() / 100_000) && configuration.snapshot.enabled &&
-        target in configuration.snapshot.pinnedTargets
+        target.userId == (Process.myUid() / 100_000) && configuration.snapshot.enabled
 
     private fun execute(request: Request, action: () -> Unit) {
         try {

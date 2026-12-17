@@ -355,7 +355,7 @@ internal class ColorOsFreeformCoordinator(
                     if (generation == entryLaunchGeneration && overlay == null && isGestureEnvironmentAllowed()) {
                         entryCatalog.launch(target) {
                             generation == entryLaunchGeneration && overlay == null && isGestureEnvironmentAllowed() &&
-                                target in lastSettings.pinnedTargets && focusedWindow() === focus &&
+                                focusedWindow() === focus &&
                                 context.getSystemService(android.hardware.display.DisplayManager::class.java)
                                     .getDisplay(Display.DEFAULT_DISPLAY)?.rotation == rotation
                         }

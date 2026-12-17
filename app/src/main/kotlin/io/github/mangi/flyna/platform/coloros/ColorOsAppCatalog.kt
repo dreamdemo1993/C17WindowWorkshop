@@ -13,6 +13,7 @@ import android.os.Process
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import io.github.mangi.flyna.BuildConfig
+import io.github.mangi.flyna.apps.AppIconFactory
 import io.github.mangi.flyna.apps.AppSelectionPolicy
 import io.github.mangi.flyna.apps.SelectableEntry
 import io.github.mangi.flyna.apps.ToolIconOverrides
@@ -50,8 +51,6 @@ internal class ColorOsAppCatalog(
     logger: (Int, String, Throwable?) -> Unit,
     private val publish: (AppCatalogSnapshot) -> Unit,
 ) {
-    private val iconRenderer = ColorOsRadialIconRenderer(context.resources, logger)
-
     private val contentRevision = AtomicLong()
     private var cachedContent: CatalogContent? = null // 仅目录工作线程访问。
     private var cachedPanelEntries: List<RadialEntry> = emptyList() // 仅目录工作线程访问。
@@ -209,7 +208,7 @@ internal class ColorOsAppCatalog(
         } ?: return null
         val overridden = ToolIconOverrides.iconFor(candidate.target, cachedContent?.settings?.toolIconOverrides.orEmpty())
         val iconBitmap = overridden ?: try {
-            iconRenderer.shapedIcon(sourceDrawable).toBitmap()
+            AppIconFactory.fromDrawable(context.resources, sourceDrawable, AppIconFactory.RADIAL_ICON_PX)
         } catch (_: RuntimeException) {
             sidebar?.icon ?: sourceDrawable.toBitmap()
         }
@@ -229,7 +228,7 @@ internal class ColorOsAppCatalog(
             return RadialEntry(
                 target = candidate.target,
                 label = candidate.label,
-                icon = overridden ?: sidebar.icon,
+                icon = overridden ?: AppIconFactory.fromBitmap(sidebar.icon, AppIconFactory.RADIAL_ICON_PX),
                 badge = sidebar.badge,
                 badgeLeftOffsetFraction = sidebar.badge?.leftOffsetFraction() ?: 0f,
             )
@@ -239,7 +238,11 @@ internal class ColorOsAppCatalog(
             RadialEntry(
                 target = candidate.target,
                 label = candidate.label,
-                icon = info.getIcon(context.resources.displayMetrics.densityDpi).toBitmap(),
+                icon = AppIconFactory.fromDrawable(
+                    context.resources,
+                    info.getIcon(context.resources.displayMetrics.densityDpi),
+                    AppIconFactory.RADIAL_ICON_PX,
+                ),
             )
         } catch (_: RuntimeException) {
             null
