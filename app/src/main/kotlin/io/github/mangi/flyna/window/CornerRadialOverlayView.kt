@@ -1213,7 +1213,9 @@ internal class CornerRadialOverlayView(
                 radius = 0f,
                 itemCenters = emptyList(),
             )
-        const val ICON_EDGE_ALPHA = 0x24 / 255f
+        // 应用图标统一白色描边：深色图标（如抖音）在深色遮罩上会出现一圈浅色光圈，故取消。
+        // 保留描边宽度常量仅用于绘制条件判断；深色下仍由 shadePaint 压暗图标。
+        const val ICON_EDGE_ALPHA = 0f
         // 描边固定为物理 1px 发丝线，不随密度和扇形缩放加粗。
         const val ICON_EDGE_WIDTH_PX = 1f
         // 24dp 图标在 40dp 圆盘内：点径 3.5、点距 7.125（图标视口单位）。
