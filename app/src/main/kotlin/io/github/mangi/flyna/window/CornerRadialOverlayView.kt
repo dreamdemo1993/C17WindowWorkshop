@@ -226,8 +226,12 @@ internal class CornerRadialOverlayView(
 
     fun dismissAnimated() = dismissAnimated(pendingCommit = null)
 
+    fun currentPanelMetrics(): PanelVisualMetrics? = metrics?.panel
+
     fun showBuiltInMorePanel() {
         if (disposed || !isAttachedToWindow) return
+        // 兜底面板展示前按当前缩放设置重算一次，避免沿用旧几何。
+        updateLayout()
         backdropOnly = false
         panelMode = true
         val panelMetrics = metrics?.panel

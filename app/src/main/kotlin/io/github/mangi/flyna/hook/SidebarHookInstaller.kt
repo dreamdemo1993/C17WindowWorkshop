@@ -123,7 +123,10 @@ internal class SidebarHookInstaller(private val module: XposedModule, private va
                 handles += module.hook(changeState).setId("flyna.allapps.native_state")
                     .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
                         val original = chain.proceed()
-                        SidebarEntryAccess.stateName(chain.getArg(0))?.let { endpoint?.onNativeSidebarState(it) }
+                        SidebarEntryAccess.stateName(chain.getArg(0))?.let {
+                            log(Log.INFO, "NATIVE_SIDEBAR_STATE_$it", null)
+                            endpoint?.onNativeSidebarState(it)
+                        }
                         original
                     }
             }

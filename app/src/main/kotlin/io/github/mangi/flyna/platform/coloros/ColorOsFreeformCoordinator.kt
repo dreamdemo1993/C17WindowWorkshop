@@ -175,7 +175,10 @@ internal class ColorOsFreeformCoordinator(
         val selectionChanged =
             settings.pinsSaved != lastSettings.pinsSaved ||
                 settings.pinnedTargets != lastSettings.pinnedTargets
-        if (settings != lastSettings) inputEndpoint.invalidate()
+        if (settings != lastSettings) {
+            inputEndpoint.invalidate()
+            logger(Log.INFO, "COORDINATOR_SETTINGS_SCALE${settings.panelScalePercent}", null)
+        }
         lastSettings = settings
         if (environmentState.isGestureAllowed(refreshKeyguard = true) && (settings.leftCornerEnabled || settings.rightCornerEnabled)) {
             val resuming = !inputEnabled
@@ -289,6 +292,7 @@ internal class ColorOsFreeformCoordinator(
             view = CornerRadialOverlayView(context, this)
             view.moreSlotHidden = lastSettings.radialMoreSlotHidden
             view.panelScalePercent = lastSettings.panelScalePercent
+            logger(Log.INFO, "OVERLAY_OPEN_SCALE${lastSettings.panelScalePercent}", null)
             view.begin(
                 side = side,
                 catalog = catalogSnapshot,
@@ -393,6 +397,7 @@ internal class ColorOsFreeformCoordinator(
                     } else false
                 },
                 onResult = { result ->
+                    logger(Log.INFO, "MORE_PANEL_OUTCOME_${result.name}", null)
                     if (overlay === view) {
                         if (result == ColorOsSidebarClient.Outcome.Fallback && lastSettings.enabled && isGestureEnvironmentAllowed() &&
                             context.getSystemService(android.os.UserManager::class.java)?.isUserForeground == true
@@ -421,6 +426,12 @@ internal class ColorOsFreeformCoordinator(
         try {
             windowManager.updateViewLayout(view, params)
             view.showBuiltInMorePanel()
+            val metrics = view.currentPanelMetrics()
+            logger(
+                Log.INFO,
+                "BUILTIN_PANEL_SHOWN_SCALE${lastSettings.panelScalePercent}_W${metrics?.bounds?.width?.toInt()}_H${metrics?.bounds?.height?.toInt()}_ICON${metrics?.iconDiameter?.toInt()}",
+                null,
+            )
             view.requestFocus()
         } catch (exception: RuntimeException) {
             logger(Log.WARN, "SYSTEM_OVERLAY_FOCUS_FAILED", exception)

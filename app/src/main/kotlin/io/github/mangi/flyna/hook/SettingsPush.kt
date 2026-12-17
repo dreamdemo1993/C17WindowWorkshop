@@ -41,11 +41,15 @@ internal object SettingsPush {
             object : BroadcastReceiver() {
                 override fun onReceive(receiverContext: Context?, intent: Intent?) {
                     if (intent?.action != ModulePreferences.ACTION_SETTINGS_CHANGED) return
-                    if (sentFromUid != moduleUid) return
+                    if (sentFromUid != moduleUid) {
+                        log(Log.WARN, "SETTINGS_PUSH_SENDER_REJECTED", null)
+                        return
+                    }
                     val next =
                         SettingsPushCodec.decode(
                             intent.getStringExtra(ModulePreferences.EXTRA_SETTINGS_SNAPSHOT),
                         ) ?: return
+                    log(Log.INFO, "SETTINGS_PUSH_RECEIVED_SCALE${next.panelScalePercent}", null)
                     configuration.override(next)
                 }
             }

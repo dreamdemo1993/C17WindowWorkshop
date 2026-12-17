@@ -43,8 +43,13 @@ internal class ProcessConfiguration(
         isAvailable = true
         if (next == snapshot) return
         snapshot = next
+        log(Log.INFO, "SETTINGS_OVERRIDE_${describe(next)}", null)
         listeners.forEach { listener -> listener(next) }
     }
+
+    /** 诊断用：压缩成一行的关键设置摘要，便于真机日志核对。 */
+    private fun describe(next: ModuleSettingsSnapshot): String =
+        "SCALE${next.panelScalePercent}_SHAPE${next.triggerShape.storedValue}_R${next.cornerTriggerRangeDp}_H${next.triggerHorizontalDp}_V${next.triggerVerticalDp}"
 
     private fun refresh(preferences: SharedPreferences, initial: Boolean) {
         val next =
@@ -67,6 +72,7 @@ internal class ProcessConfiguration(
                 if (next.enabled && isAvailable) "MODULE_STATE_ENABLED" else "MODULE_STATE_DISABLED",
                 null,
             )
+            log(Log.INFO, "MODULE_SETTINGS_${describe(next)}", null)
             listeners.forEach { listener -> listener(next) }
         }
     }

@@ -151,6 +151,7 @@ internal class ColorOsAllAppsEndpoint(
             val current = request?.takeIf { it.id == id && it.reply.binder == reply.binder } ?: return@safely
             when (message.what) {
                 SidebarProtocol.OPEN -> {
+                    log(Log.INFO, "ALL_APPS_NATIVE_OPEN_SCALE${configuration.snapshot.panelScalePercent}", null)
                     val now = SystemClock.uptimeMillis()
                     val deadline = data.getLong(SidebarProtocol.DEADLINE)
                     if (current.phase != Phase.Prepared) return@safely
@@ -214,6 +215,12 @@ internal class ColorOsAllAppsEndpoint(
             return
         }
         val target = visualTarget()
+        log(
+            Log.INFO,
+            if (target != null) "ALL_APPS_PREPARE_NATIVE_SCALE${configuration.snapshot.panelScalePercent}"
+            else if (visualTargetPending()) "ALL_APPS_PREPARE_PENDING" else "ALL_APPS_PREPARE_FALLBACK",
+            null,
+        )
         if (target == null && !visualTargetPending()) {
             // 宿主结构无法定位（如 17.13 混淆后找不到目标方法）：交还控制权，由模块内置面板兜底。
             send(reply, id, SidebarProtocol.CLEANED)
