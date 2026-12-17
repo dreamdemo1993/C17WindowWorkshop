@@ -26,9 +26,9 @@ import io.github.mangi.flyna.gesture.CornerInputHandoff
 import io.github.mangi.flyna.gesture.CornerSide
 import io.github.mangi.flyna.gesture.CornerStreamIdentity
 import io.github.mangi.flyna.gesture.CornerStreamTracker
-import io.github.mangi.flyna.gesture.CornerTriggerRegion
 import io.github.mangi.flyna.gesture.GestureAction
 import io.github.mangi.flyna.gesture.GesturePhase
+import io.github.mangi.flyna.gesture.TriggerDisplayGeometry
 import io.github.mangi.flyna.platform.DisplayCornerGeometry
 import io.github.mangi.flyna.platform.coloros.ColorOsInputEventDisplay
 import java.lang.reflect.Field
@@ -127,40 +127,40 @@ internal class SystemUiCornerInputMonitor(
         settings = snapshot
         pendingSettings = null
         val allowed = environmentState.isGestureAllowed(refreshKeyguard = true)
-        val region = if (allowed) try {
-            DisplayCornerGeometry.read(context, snapshot.cornerArcLengthDp, snapshot.cornerArcWidthDp)
+        val geometry = if (allowed) try {
+            DisplayCornerGeometry.read(context, snapshot)
         } catch (exception: RuntimeException) {
             module.log(Log.WARN, TAG, "SYSTEMUI_CORNER_GEOMETRY_UNAVAILABLE", exception)
             null
         } else null
-        updateSide(CornerSide.Left, allowed && snapshot.leftCornerEnabled, region)
-        updateSide(CornerSide.Right, allowed && snapshot.rightCornerEnabled, region)
+        updateSide(CornerSide.Left, allowed && snapshot.leftCornerEnabled, geometry)
+        updateSide(CornerSide.Right, allowed && snapshot.rightCornerEnabled, geometry)
         publishReadiness()
     }
 
     private fun publishReadiness() {
         ensureMainThread()
-        val region = if (isOwnerReady() && environmentState.isGestureAllowed()) {
-            bindings.values.firstOrNull()?.view?.triggerRegion
+        val geometry = if (isOwnerReady() && environmentState.isGestureAllowed()) {
+            bindings.values.firstOrNull()?.view?.triggerGeometry
         } else null
-        sideBackHook.update(region, settings.leftCornerEnabled, settings.rightCornerEnabled)
+        sideBackHook.update(geometry, settings.leftCornerEnabled, settings.rightCornerEnabled)
         availabilityPublisher.publish()
     }
 
-    private fun updateSide(side: CornerSide, shouldExist: Boolean, region: CornerTriggerRegion?) {
+    private fun updateSide(side: CornerSide, shouldExist: Boolean, geometry: TriggerDisplayGeometry?) {
         val existing = bindings[side]
-        val bounds = region?.band(side)?.bounds
-        if (!shouldExist || region == null || bounds == null) {
+        val bounds = geometry?.bounds(side)
+        if (!shouldExist || geometry == null || bounds == null) {
             if (existing != null) removeBinding(side, existing)
             return
         }
 
         if (existing == null) {
-            addBinding(side, region, bounds)
+            addBinding(side, geometry, bounds)
         } else {
-            // 显示几何改变时终止旧坐标系中的流，不能让旧起点驱动新位置上的菜单。
-            if (existing.view.triggerRegion != region) existing.view.resetTracking()
-            existing.view.triggerRegion = region
+            // 显示几何或热区形状改变时终止旧坐标系中的流，不能让旧起点驱动新位置上的菜单。
+            if (existing.view.triggerGeometry != geometry) existing.view.resetTracking()
+            existing.view.triggerGeometry = geometry
             if (existing.bounds == bounds) return
             existing.bounds = bounds
             try {
@@ -175,12 +175,12 @@ internal class SystemUiCornerInputMonitor(
         }
     }
 
-    private fun addBinding(side: CornerSide, region: CornerTriggerRegion, bounds: CornerInputBounds) {
+    private fun addBinding(side: CornerSide, geometry: TriggerDisplayGeometry, bounds: CornerInputBounds) {
         val view =
             CornerGestureView(
                 context = context,
                 side = side,
-                triggerRegion = region,
+                triggerGeometry = geometry,
                 canClaim = { canClaim(side) },
                 pilfer = ::pilfer,
                 client = inputClient,
@@ -297,7 +297,7 @@ internal class SystemUiCornerInputMonitor(
     private class CornerGestureView(
         context: Context,
         private val side: CornerSide,
-        var triggerRegion: CornerTriggerRegion,
+        var triggerGeometry: TriggerDisplayGeometry,
         private val canClaim: () -> Boolean,
         private val pilfer: (View) -> Boolean,
         private val client: SystemUiCornerInputClient,
@@ -342,9 +342,13 @@ internal class SystemUiCornerInputMonitor(
                     }
                     val metrics = context.resources.displayMetrics
                     val candidate = AdaptiveCornerGestureConfig.create(
-                        triggerRegion,
-                        ViewConfiguration.get(context).scaledTouchSlop.toFloat(),
-                        metrics.density, side == CornerSide.Left, side == CornerSide.Right,
+                        displayWidth = triggerGeometry.width,
+                        displayHeight = triggerGeometry.height,
+                        touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat(),
+                        density = metrics.density,
+                        triggerZone = triggerGeometry.zone,
+                        leftEnabled = side == CornerSide.Left,
+                        rightEnabled = side == CornerSide.Right,
                     )
                     pointerId = event.getPointerId(0)
                     engine.down(pointerId, event.rawX, event.rawY, candidate, event.eventTime)

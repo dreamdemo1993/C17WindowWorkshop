@@ -15,6 +15,7 @@ import android.view.ViewConfiguration
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
 import io.github.mangi.flyna.gesture.AdaptiveCornerGestureConfig
+import io.github.mangi.flyna.gesture.CornerTriggerRegion
 import io.github.mangi.flyna.gesture.CornerGestureConfig
 import io.github.mangi.flyna.gesture.CornerStreamIdentity
 import io.github.mangi.flyna.gesture.CornerStreamTracker
@@ -278,18 +279,22 @@ internal class LauncherHookInstaller(
             return null
         }
 
-        val metrics = owner.resources.displayMetrics
-        val region = DisplayCornerGeometry.read(owner, settings.cornerArcLengthDp, settings.cornerArcWidthDp) ?: return null
+        val geometry = DisplayCornerGeometry.read(owner, settings) ?: return null
         return AdaptiveCornerGestureConfig.create(
-            triggerRegion = region,
+            displayWidth = geometry.width,
+            displayHeight = geometry.height,
             touchSlop = ViewConfiguration.get(owner).scaledTouchSlop.toFloat(),
-            density = metrics.density,
+            density = geometry.density,
+            triggerZone = geometry.zone,
             leftEnabled = settings.leftCornerEnabled,
             rightEnabled = settings.rightCornerEnabled,
         ).takeIf { config ->
-            config.triggerRegion.detectSide(
+            CornerTriggerRegion.detectSide(
                 x = event.rawX,
                 y = event.rawY,
+                displayWidth = config.displayWidth,
+                displayHeight = config.displayHeight,
+                zone = config.triggerZone,
                 leftEnabled = config.leftEnabled,
                 rightEnabled = config.rightEnabled,
             ) != null

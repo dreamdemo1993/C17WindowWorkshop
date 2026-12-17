@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mangi.flyna.R
 import io.github.mangi.flyna.apps.SelectableEntry
 import io.github.mangi.flyna.config.ModulePreferences
+import io.github.mangi.flyna.config.TriggerShape
 import io.github.mangi.flyna.framework.FrameworkConnectionState
 import io.github.mangi.flyna.framework.FrameworkConnectionStatus
 import io.github.mangi.flyna.ui.component.CardItem
@@ -167,11 +168,13 @@ private fun OverviewDualCards(
             pressFeedbackType = PressFeedbackType.Sink,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                CornerArcWatermark(
+                CornerTriggerWatermark(
+                    shape = state.settings.triggerShape,
+                    rangeDp = state.settings.cornerTriggerRangeDp,
+                    horizontalDp = state.settings.triggerHorizontalDp,
+                    verticalDp = state.settings.triggerVerticalDp,
                     leftEnabled = state.settings.leftCornerEnabled,
                     rightEnabled = state.settings.rightCornerEnabled,
-                    arcLengthDp = state.settings.cornerArcLengthDp,
-                    arcWidthDp = state.settings.cornerArcWidthDp,
                     modifier = Modifier
                         .matchParentSize()
                         .clipToBounds(),
@@ -193,12 +196,22 @@ private fun OverviewDualCards(
                             maxLines = 1,
                         )
                         BadgeLabel(
-                            text = "${state.settings.cornerArcLengthDp}×${state.settings.cornerArcWidthDp}",
+                            text = when (state.settings.triggerShape) {
+                                TriggerShape.Sector -> stringResource(R.string.trigger_shape_sector)
+                                TriggerShape.Triangle -> stringResource(R.string.trigger_shape_triangle)
+                            },
                         )
                     }
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        text = stringResource(R.string.dp_value, state.settings.cornerArcLengthDp),
+                        text = when (state.settings.triggerShape) {
+                            TriggerShape.Sector -> stringResource(R.string.dp_value, state.settings.cornerTriggerRangeDp)
+                            TriggerShape.Triangle -> stringResource(
+                                R.string.home_trigger_extent_badge,
+                                state.settings.triggerHorizontalDp,
+                                state.settings.triggerVerticalDp,
+                            )
+                        },
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = MiuixTheme.colorScheme.onSurface,
@@ -206,7 +219,10 @@ private fun OverviewDualCards(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = stringResource(R.string.home_arc_width_value, state.settings.cornerArcWidthDp),
+                        text = when (state.settings.triggerShape) {
+                            TriggerShape.Sector -> stringResource(R.string.corner_trigger_range_title)
+                            TriggerShape.Triangle -> stringResource(R.string.home_trigger_extent_label)
+                        },
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
@@ -303,55 +319,70 @@ private fun PinnedIconsStrip(entries: List<SelectableEntry>) {
 }
 
 @Composable
-private fun CornerArcWatermark(
+private fun CornerTriggerWatermark(
+    shape: TriggerShape,
+    rangeDp: Int,
+    horizontalDp: Int,
+    verticalDp: Int,
     leftEnabled: Boolean,
     rightEnabled: Boolean,
-    arcLengthDp: Int,
-    arcWidthDp: Int,
     modifier: Modifier = Modifier,
 ) {
     val primaryColor = MiuixTheme.colorScheme.primary
     val neutralColor = StatusColors.neutral
-    val lengthFraction = ((arcLengthDp - ModulePreferences.MIN_CORNER_ARC_LENGTH_DP).toFloat() /
-        (ModulePreferences.MAX_CORNER_ARC_LENGTH_DP - ModulePreferences.MIN_CORNER_ARC_LENGTH_DP))
-        .coerceIn(0f, 1f)
-    val widthFraction = ((arcWidthDp - ModulePreferences.MIN_CORNER_ARC_WIDTH_DP).toFloat() /
-        (ModulePreferences.MAX_CORNER_ARC_WIDTH_DP - ModulePreferences.MIN_CORNER_ARC_WIDTH_DP))
-        .coerceIn(0f, 1f)
 
     Canvas(modifier = modifier) {
-        val strokeWidth = (4.dp.toPx() + 5.dp.toPx() * widthFraction)
-        val arcRadius = 24.dp.toPx()
-        val sweep = 36f + 44f * lengthFraction
-        val leftColor = if (leftEnabled) primaryColor.copy(alpha = 0.24f) else neutralColor.copy(alpha = 0.14f)
-        val rightColor = if (rightEnabled) primaryColor.copy(alpha = 0.24f) else neutralColor.copy(alpha = 0.14f)
+        val maxSpan = maxOf(rangeDp, horizontalDp, verticalDp).coerceAtLeast(1).dp.toPx()
+        val fit = (minOf(size.width, size.height) * 0.78f / maxSpan).coerceAtMost(1f)
+        val radius = rangeDp.dp.toPx() * fit
+        val horizontal = horizontalDp.dp.toPx() * fit
+        val vertical = verticalDp.dp.toPx() * fit
+        val bottom = size.height
+        val leftColor = if (leftEnabled) primaryColor else neutralColor
+        val rightColor = if (rightEnabled) primaryColor else neutralColor
 
-        // 左下角弧带示意
-        val leftInset = strokeWidth * 0.5f + 2.dp.toPx()
-        val leftCenterY = size.height - leftInset - arcRadius
-        val leftCenterX = leftInset + arcRadius
-        drawArc(
-            color = leftColor,
-            startAngle = 180f - sweep,
-            sweepAngle = sweep,
-            useCenter = false,
-            topLeft = Offset(leftCenterX - arcRadius, leftCenterY - arcRadius),
-            size = Size(arcRadius * 2f, arcRadius * 2f),
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-        )
-
-        // 右下角弧带示意
-        val rightCenterX = size.width - leftInset - arcRadius
-        val rightCenterY = size.height - leftInset - arcRadius
-        drawArc(
-            color = rightColor,
-            startAngle = 0f,
-            sweepAngle = sweep,
-            useCenter = false,
-            topLeft = Offset(rightCenterX - arcRadius, rightCenterY - arcRadius),
-            size = Size(arcRadius * 2f, arcRadius * 2f),
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-        )
+        when (shape) {
+            TriggerShape.Sector -> {
+                drawArc(
+                    color = leftColor.copy(alpha = if (leftEnabled) 0.22f else 0.12f),
+                    startAngle = 270f,
+                    sweepAngle = 90f,
+                    useCenter = true,
+                    topLeft = Offset(-radius, bottom - radius),
+                    size = Size(radius * 2f, radius * 2f),
+                )
+                drawArc(
+                    color = rightColor.copy(alpha = if (rightEnabled) 0.22f else 0.12f),
+                    startAngle = 180f,
+                    sweepAngle = 90f,
+                    useCenter = true,
+                    topLeft = Offset(size.width - radius, bottom - radius),
+                    size = Size(radius * 2f, radius * 2f),
+                )
+            }
+            TriggerShape.Triangle -> {
+                val leftPath = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, bottom)
+                    lineTo(horizontal, bottom)
+                    lineTo(0f, bottom - vertical)
+                    close()
+                }
+                drawPath(
+                    leftPath,
+                    color = leftColor.copy(alpha = if (leftEnabled) 0.22f else 0.12f),
+                )
+                val rightPath = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width, bottom)
+                    lineTo(size.width - horizontal, bottom)
+                    lineTo(size.width, bottom - vertical)
+                    close()
+                }
+                drawPath(
+                    rightPath,
+                    color = rightColor.copy(alpha = if (rightEnabled) 0.22f else 0.12f),
+                )
+            }
+        }
     }
 }
 

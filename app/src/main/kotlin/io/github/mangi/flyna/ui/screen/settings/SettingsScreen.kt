@@ -29,6 +29,7 @@ import io.github.mangi.flyna.BuildConfig
 import io.github.mangi.flyna.R
 import io.github.mangi.flyna.config.ModulePreferences
 import io.github.mangi.flyna.config.OutsideTapCloseMode
+import io.github.mangi.flyna.config.TriggerShape
 import io.github.mangi.flyna.framework.FrameworkConnectionState
 import io.github.mangi.flyna.ui.component.AdaptiveTopAppBar
 import io.github.mangi.flyna.ui.component.CardItem
@@ -51,6 +52,8 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.BackupData
 import top.yukonga.miuix.kmp.icon.glass.FlipRight
+import top.yukonga.miuix.kmp.icon.glass.ExpandList
+import top.yukonga.miuix.kmp.icon.glass.FullScreen
 import top.yukonga.miuix.kmp.icon.glass.GameConsole
 import top.yukonga.miuix.kmp.icon.glass.IcSmallWindow
 import top.yukonga.miuix.kmp.icon.glass.Import
@@ -58,6 +61,7 @@ import top.yukonga.miuix.kmp.icon.glass.Info
 import top.yukonga.miuix.kmp.icon.glass.LengthConversion
 import top.yukonga.miuix.kmp.icon.glass.RotateLeft
 import top.yukonga.miuix.kmp.icon.glass.SmallWindowFold
+import top.yukonga.miuix.kmp.icon.glass.SwapSmallWindows
 import top.yukonga.miuix.kmp.icon.glass.Theme
 import top.yukonga.miuix.kmp.icon.glass.ZoomRing
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -71,11 +75,13 @@ internal fun SettingsScreen(
     state: FrameworkConnectionState,
     themeConfig: ThemeConfig,
     previewState: CornerTriggerPreviewState,
-    arcLengthRange: IntRange,
     bottomPadding: Dp = 0.dp,
     onCornerSidesChange: (Boolean, Boolean) -> Unit,
-    onCornerArcLengthChange: (Int) -> Unit,
-    onCornerArcWidthChange: (Int) -> Unit,
+    onCornerTriggerRangeChange: (Int) -> Unit,
+    onTriggerShapeChange: (TriggerShape) -> Unit,
+    onTriggerHorizontalChange: (Int) -> Unit,
+    onTriggerVerticalChange: (Int) -> Unit,
+    onPanelScaleChange: (Int) -> Unit,
     onOutsideTapCloseModeChange: (OutsideTapCloseMode) -> Unit,
     onHandleSwipeUpToMiniEnabledChange: (Boolean) -> Unit,
     onPauseInLandscapeChange: (Boolean) -> Unit,
@@ -100,6 +106,10 @@ internal fun SettingsScreen(
         stringResource(R.string.corner_trigger_side_both),
         stringResource(R.string.corner_trigger_side_left),
         stringResource(R.string.corner_trigger_side_right),
+    )
+    val shapeItems = listOf(
+        stringResource(R.string.trigger_shape_sector),
+        stringResource(R.string.trigger_shape_triangle),
     )
     val outsideTapModes = OutsideTapCloseMode.entries
     val outsideTapItems = listOf(
@@ -173,32 +183,77 @@ internal fun SettingsScreen(
                             },
                         )
                     },
-                    CardItem("arcLength") {
-                        DpSliderPreference(
-                            icon = MiuixIcons.Glass.LengthConversion,
-                            confirmedValue = state.settings.cornerArcLengthDp,
-                            isUpdating = state.isUpdating,
+                    CardItem("triggerShape") {
+                        GlassDropdownPreference(
+                            title = stringResource(R.string.trigger_shape_title),
+                            summary = stringResource(R.string.trigger_shape_summary),
+                            backdrop = pageBackdrop,
+                            items = shapeItems,
+                            selectedIndex = TriggerShape.entries.indexOf(state.settings.triggerShape),
                             enabled = featuresEnabled,
-                            title = stringResource(R.string.corner_trigger_range_title),
-                            valueRange = arcLengthRange,
-                            discreteSteps = false,
-                            onPreviewUpdate = previewState::updateLengthPreview,
-                            onPreviewFinish = previewState::finishLengthPreview,
-                            onCommit = onCornerArcLengthChange,
+                            startAction = { SettingIcon(MiuixIcons.Glass.ExpandList, featuresEnabled) },
+                            onSelectedIndexChange = { index ->
+                                TriggerShape.entries.getOrNull(index)?.let(onTriggerShapeChange)
+                            },
                         )
                     },
-                    CardItem("arcWidth") {
-                        DpSliderPreference(
-                            icon = MiuixIcons.Glass.ZoomRing,
-                            confirmedValue = state.settings.cornerArcWidthDp,
+                    if (state.settings.triggerShape == TriggerShape.Triangle) {
+                        CardItem("triggerHorizontal") {
+                            DpSliderPreference(
+                                icon = MiuixIcons.Glass.SwapSmallWindows,
+                                confirmedValue = state.settings.triggerHorizontalDp,
+                                isUpdating = state.isUpdating,
+                                enabled = featuresEnabled,
+                                title = stringResource(R.string.trigger_horizontal_title),
+                                summary = stringResource(R.string.trigger_horizontal_summary),
+                                valueRange = ModulePreferences.MIN_TRIGGER_EXTENT_DP..ModulePreferences.MAX_TRIGGER_EXTENT_DP,
+                                discreteSteps = true,
+                                onPreviewUpdate = previewState::updateHorizontalPreview,
+                                onPreviewFinish = previewState::finishHorizontalPreview,
+                                onCommit = onTriggerHorizontalChange,
+                            )
+                        }
+                        CardItem("triggerVertical") {
+                            DpSliderPreference(
+                                icon = MiuixIcons.Glass.SwapSmallWindows,
+                                confirmedValue = state.settings.triggerVerticalDp,
+                                isUpdating = state.isUpdating,
+                                enabled = featuresEnabled,
+                                title = stringResource(R.string.trigger_vertical_title),
+                                summary = stringResource(R.string.trigger_vertical_summary),
+                                valueRange = ModulePreferences.MIN_TRIGGER_EXTENT_DP..ModulePreferences.MAX_TRIGGER_EXTENT_DP,
+                                discreteSteps = true,
+                                onPreviewUpdate = previewState::updateVerticalPreview,
+                                onPreviewFinish = previewState::finishVerticalPreview,
+                                onCommit = onTriggerVerticalChange,
+                            )
+                        }
+                    } else {
+                        CardItem("cornerTriggerRange") {
+                            DpSliderPreference(
+                                icon = MiuixIcons.Glass.LengthConversion,
+                                confirmedValue = state.settings.cornerTriggerRangeDp,
+                                isUpdating = state.isUpdating,
+                                enabled = featuresEnabled,
+                                title = stringResource(R.string.corner_trigger_range_title),
+                                summary = stringResource(R.string.corner_trigger_range_summary),
+                                valueRange = ModulePreferences.MIN_CORNER_TRIGGER_RANGE_DP..ModulePreferences.MAX_CORNER_TRIGGER_RANGE_DP,
+                                discreteSteps = false,
+                                onPreviewUpdate = previewState::updateRangePreview,
+                                onPreviewFinish = previewState::finishRangePreview,
+                                onCommit = onCornerTriggerRangeChange,
+                            )
+                        }
+                    },
+                    CardItem("panelScale") {
+                        PercentSliderPreference(
+                            icon = MiuixIcons.Glass.FullScreen,
+                            confirmedValue = state.settings.panelScalePercent,
                             isUpdating = state.isUpdating,
                             enabled = featuresEnabled,
-                            title = stringResource(R.string.corner_arc_width_title),
-                            valueRange = ModulePreferences.MIN_CORNER_ARC_WIDTH_DP..ModulePreferences.MAX_CORNER_ARC_WIDTH_DP,
-                            discreteSteps = true,
-                            onPreviewUpdate = previewState::updateWidthPreview,
-                            onPreviewFinish = previewState::finishWidthPreview,
-                            onCommit = onCornerArcWidthChange,
+                            title = stringResource(R.string.panel_scale_title),
+                            summary = stringResource(R.string.panel_scale_summary),
+                            onCommit = onPanelScaleChange,
                         )
                     },
                 ),
@@ -323,6 +378,7 @@ private fun DpSliderPreference(
     title: String,
     valueRange: IntRange,
     discreteSteps: Boolean,
+    summary: String? = null,
     onPreviewUpdate: (Float) -> Unit,
     onPreviewFinish: () -> Unit,
     onCommit: (Int) -> Unit,
@@ -354,6 +410,7 @@ private fun DpSliderPreference(
             onPreviewUpdate(draft)
         },
         title = title,
+        summary = summary,
         startAction = { SettingIcon(icon, enabled) },
         valueText = stringResource(R.string.dp_value, draftValue.roundToInt()),
         enabled = enabled,
@@ -365,6 +422,45 @@ private fun DpSliderPreference(
             draftValue = committed.toFloat()
             onPreviewUpdate(draftValue)
             onPreviewFinish()
+            if (committed != confirmedValue) onCommit(committed)
+        },
+    )
+}
+
+@Composable
+private fun PercentSliderPreference(
+    icon: ImageVector,
+    confirmedValue: Int,
+    isUpdating: Boolean,
+    enabled: Boolean,
+    title: String,
+    summary: String,
+    onCommit: (Int) -> Unit,
+) {
+    var draftValue by rememberSaveable { mutableFloatStateOf(confirmedValue.toFloat()) }
+    var isDragging by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmedValue, isUpdating, enabled) {
+        if (!isDragging && !isUpdating) draftValue = confirmedValue.toFloat()
+    }
+    val minDp = ModulePreferences.MIN_PANEL_SCALE_PERCENT
+    val maxDp = ModulePreferences.MAX_PANEL_SCALE_PERCENT
+    SliderPreference(
+        value = draftValue,
+        onValueChange = { value ->
+            isDragging = true
+            draftValue = ModulePreferences.coercePanelScalePercent(value.roundToInt()).toFloat()
+        },
+        title = title,
+        summary = summary,
+        startAction = { SettingIcon(icon, enabled) },
+        valueText = stringResource(R.string.percent_value, draftValue.roundToInt()),
+        enabled = enabled,
+        valueRange = minDp.toFloat()..maxDp.toFloat(),
+        steps = (maxDp - minDp - 1).coerceAtLeast(0),
+        onValueChangeFinished = {
+            isDragging = false
+            val committed = ModulePreferences.coercePanelScalePercent(draftValue.roundToInt())
+            draftValue = committed.toFloat()
             if (committed != confirmedValue) onCommit(committed)
         },
     )

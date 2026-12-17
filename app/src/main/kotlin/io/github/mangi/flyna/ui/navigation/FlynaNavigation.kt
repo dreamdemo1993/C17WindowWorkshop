@@ -48,9 +48,9 @@ import io.github.mangi.flyna.apps.SelectableEntry
 import io.github.mangi.flyna.apps.SidebarCatalogState
 import io.github.mangi.flyna.config.ModulePreferences
 import io.github.mangi.flyna.config.OutsideTapCloseMode
+import io.github.mangi.flyna.config.TriggerShape
 import io.github.mangi.flyna.config.PinnedTarget
 import io.github.mangi.flyna.framework.FrameworkConnectionState
-import io.github.mangi.flyna.platform.DisplayCornerGeometry
 import io.github.mangi.flyna.ui.component.CornerTriggerPreview
 import io.github.mangi.flyna.ui.component.CornerTriggerPreviewState
 import io.github.mangi.flyna.ui.component.LocalTopAppBarCenterObstructionStart
@@ -118,8 +118,11 @@ internal fun FlynaNavigation(
     onCancelCatalog: () -> Unit,
     onModuleEnabledChange: (Boolean) -> Unit,
     onCornerSidesChange: (Boolean, Boolean) -> Unit,
-    onCornerArcLengthChange: (Int) -> Unit,
-    onCornerArcWidthChange: (Int) -> Unit,
+    onCornerTriggerRangeChange: (Int) -> Unit,
+    onTriggerShapeChange: (TriggerShape) -> Unit,
+    onTriggerHorizontalChange: (Int) -> Unit,
+    onTriggerVerticalChange: (Int) -> Unit,
+    onPanelScaleChange: (Int) -> Unit,
     onOutsideTapCloseModeChange: (OutsideTapCloseMode) -> Unit,
     onHandleSwipeUpToMiniEnabledChange: (Boolean) -> Unit,
     onPauseInLandscapeChange: (Boolean) -> Unit,
@@ -269,8 +272,11 @@ internal fun FlynaNavigation(
                                             onCancelCatalog = onCancelCatalog,
                                             onModuleEnabledChange = onModuleEnabledChange,
                                             onCornerSidesChange = onCornerSidesChange,
-                                            onCornerArcLengthChange = onCornerArcLengthChange,
-                                            onCornerArcWidthChange = onCornerArcWidthChange,
+                                            onCornerTriggerRangeChange = onCornerTriggerRangeChange,
+                                            onTriggerShapeChange = onTriggerShapeChange,
+                                            onTriggerHorizontalChange = onTriggerHorizontalChange,
+                                            onTriggerVerticalChange = onTriggerVerticalChange,
+                                            onPanelScaleChange = onPanelScaleChange,
                                             onOutsideTapCloseModeChange = onOutsideTapCloseModeChange,
                                             onHandleSwipeUpToMiniEnabledChange = onHandleSwipeUpToMiniEnabledChange,
                                             onPauseInLandscapeChange = onPauseInLandscapeChange,
@@ -337,8 +343,11 @@ private fun MainTabHost(
     onCancelCatalog: () -> Unit,
     onModuleEnabledChange: (Boolean) -> Unit,
     onCornerSidesChange: (Boolean, Boolean) -> Unit,
-    onCornerArcLengthChange: (Int) -> Unit,
-    onCornerArcWidthChange: (Int) -> Unit,
+    onCornerTriggerRangeChange: (Int) -> Unit,
+    onTriggerShapeChange: (TriggerShape) -> Unit,
+    onTriggerHorizontalChange: (Int) -> Unit,
+    onTriggerVerticalChange: (Int) -> Unit,
+    onPanelScaleChange: (Int) -> Unit,
     onOutsideTapCloseModeChange: (OutsideTapCloseMode) -> Unit,
     onHandleSwipeUpToMiniEnabledChange: (Boolean) -> Unit,
     onPauseInLandscapeChange: (Boolean) -> Unit,
@@ -352,31 +361,19 @@ private fun MainTabHost(
     onImportBackup: () -> Unit,
     onNavigateAbout: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val cornerGeometry = remember(context, configuration) {
-        DisplayCornerGeometry.read(
-            context,
-            ModulePreferences.DEFAULT_CORNER_ARC_LENGTH_DP,
-            ModulePreferences.DEFAULT_CORNER_ARC_WIDTH_DP,
-        )
-    }
-    val pixelsPerDp =
-        cornerGeometry?.let { it.thickness / ModulePreferences.DEFAULT_CORNER_ARC_WIDTH_DP }
-            ?: LocalDensity.current.density
-    val arcLengthRange = remember(cornerGeometry, pixelsPerDp) {
-        val maxDp = cornerGeometry?.maxArcLengthDp(pixelsPerDp) ?: ModulePreferences.MAX_CORNER_ARC_LENGTH_DP
-        ModulePreferences.MIN_CORNER_ARC_LENGTH_DP..maxDp
-    }
     val previewState = remember {
         CornerTriggerPreviewState(
-            initialLengthDp = state.settings.cornerArcLengthDp.coerceIn(arcLengthRange),
-            initialWidthDp = state.settings.cornerArcWidthDp,
+            initialShape = state.settings.triggerShape,
+            initialRangeDp = state.settings.cornerTriggerRangeDp,
+            initialHorizontalDp = state.settings.triggerHorizontalDp,
+            initialVerticalDp = state.settings.triggerVerticalDp,
         )
     }
     previewState.syncConfirmed(
-        confirmedLengthDp = state.settings.cornerArcLengthDp.coerceIn(arcLengthRange),
-        confirmedWidthDp = state.settings.cornerArcWidthDp,
+        shape = state.settings.triggerShape,
+        rangeDp = state.settings.cornerTriggerRangeDp,
+        horizontalDp = state.settings.triggerHorizontalDp,
+        verticalDp = state.settings.triggerVerticalDp,
     )
     val featuresEnabled = state.canChangeSettings && state.settings.enabled
     LaunchedEffect(mainPagerState.selectedPage, featuresEnabled) {
@@ -430,11 +427,13 @@ private fun MainTabHost(
                     state = state,
                     themeConfig = themeConfig,
                     previewState = previewState,
-                    arcLengthRange = arcLengthRange,
                     bottomPadding = bottomPadding,
                     onCornerSidesChange = onCornerSidesChange,
-                    onCornerArcLengthChange = onCornerArcLengthChange,
-                    onCornerArcWidthChange = onCornerArcWidthChange,
+                    onCornerTriggerRangeChange = onCornerTriggerRangeChange,
+                    onTriggerShapeChange = onTriggerShapeChange,
+                    onTriggerHorizontalChange = onTriggerHorizontalChange,
+                    onTriggerVerticalChange = onTriggerVerticalChange,
+                    onPanelScaleChange = onPanelScaleChange,
                     onOutsideTapCloseModeChange = onOutsideTapCloseModeChange,
                     onHandleSwipeUpToMiniEnabledChange = onHandleSwipeUpToMiniEnabledChange,
                     onPauseInLandscapeChange = onPauseInLandscapeChange,
@@ -486,7 +485,6 @@ private fun MainTabHost(
         }
         CornerTriggerPreview(
             state = previewState,
-            geometry = cornerGeometry,
             leftEnabled = state.settings.leftCornerEnabled,
             rightEnabled = state.settings.rightCornerEnabled,
         )

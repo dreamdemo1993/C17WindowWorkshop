@@ -4,6 +4,7 @@ import io.github.mangi.flyna.config.ModulePreferences
 import io.github.mangi.flyna.config.ModuleSettingsSnapshot
 import io.github.mangi.flyna.config.OutsideTapCloseMode
 import io.github.mangi.flyna.config.PinnedTarget
+import io.github.mangi.flyna.config.TriggerShape
 import io.github.mangi.flyna.ui.theme.ThemeAccentColor
 import io.github.mangi.flyna.ui.theme.ThemeColorMode
 import io.github.mangi.flyna.ui.theme.ThemeConfig
@@ -29,8 +30,11 @@ class SettingsBackupCodecTest {
             enabled = true,
             leftCornerEnabled = false,
             rightCornerEnabled = true,
-            cornerArcLengthDp = 120,
-            cornerArcWidthDp = 16,
+            cornerTriggerRangeDp = 120,
+            triggerShape = TriggerShape.Triangle,
+            triggerHorizontalDp = 140,
+            triggerVerticalDp = 60,
+            panelScalePercent = 65,
             pinsSaved = true,
             pinnedTargets = listOf(
                 PinnedTarget.App("com.example.one", "com.example.one.MainActivity"),
@@ -64,8 +68,11 @@ class SettingsBackupCodecTest {
                 "enabled": true,
                 "leftCornerEnabled": false,
                 "rightCornerEnabled": false,
-                "cornerArcLengthDp": 999,
-                "cornerArcWidthDp": 1,
+                "cornerTriggerRangeDp": 999,
+                "triggerShape": 99,
+                "triggerHorizontalDp": 999,
+                "triggerVerticalDp": 1,
+                "panelScalePercent": 5,
                 "pinsSaved": false,
                 "pinnedTargets": "",
                 "outsideTapCloseMode": 42
@@ -81,8 +88,11 @@ class SettingsBackupCodecTest {
         val module = assertNotNullAndReturn(decoded.moduleSettings)
         assertTrue(module.leftCornerEnabled)
         assertTrue(module.rightCornerEnabled)
-        assertEquals(ModulePreferences.MAX_CORNER_ARC_LENGTH_DP, module.cornerArcLengthDp)
-        assertEquals(ModulePreferences.MIN_CORNER_ARC_WIDTH_DP, module.cornerArcWidthDp)
+        assertEquals(ModulePreferences.MAX_CORNER_TRIGGER_RANGE_DP, module.cornerTriggerRangeDp)
+        assertEquals(TriggerShape.Sector, module.triggerShape)
+        assertEquals(ModulePreferences.MAX_TRIGGER_EXTENT_DP, module.triggerHorizontalDp)
+        assertEquals(ModulePreferences.MIN_TRIGGER_EXTENT_DP, module.triggerVerticalDp)
+        assertEquals(ModulePreferences.MIN_PANEL_SCALE_PERCENT, module.panelScalePercent)
         assertEquals(OutsideTapCloseMode.Disabled, module.outsideTapCloseMode)
     }
 

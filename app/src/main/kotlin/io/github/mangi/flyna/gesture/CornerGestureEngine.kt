@@ -34,7 +34,10 @@ internal sealed interface GestureAction {
 }
 
 internal data class CornerGestureConfig(
-    val triggerRegion: CornerTriggerRegion,
+    val displayWidth: Float,
+    val displayHeight: Float,
+    /** 角落触发热区（形状 + 横/纵长度 + 半径，均已换算为 px）。 */
+    val triggerZone: TriggerHitZone,
     val activationDistance: Float,
     val reverseTolerance: Float,
     val leftEnabled: Boolean,
@@ -43,15 +46,19 @@ internal data class CornerGestureConfig(
 
 internal object AdaptiveCornerGestureConfig {
     fun create(
-        triggerRegion: CornerTriggerRegion,
+        displayWidth: Float,
+        displayHeight: Float,
         touchSlop: Float,
         density: Float,
+        triggerZone: TriggerHitZone,
         leftEnabled: Boolean,
         rightEnabled: Boolean,
     ): CornerGestureConfig {
         val safeDensity = density.takeIf { it.isFinite() && it > 0f } ?: 1f
         return CornerGestureConfig(
-            triggerRegion = triggerRegion,
+            displayWidth = displayWidth,
+            displayHeight = displayHeight,
+            triggerZone = triggerZone,
             activationDistance = max(touchSlop, safeDensity * MIN_ACTIVATION_DP),
             reverseTolerance = max(touchSlop, safeDensity * REVERSE_TOLERANCE_DP),
             leftEnabled = leftEnabled,
@@ -158,9 +165,12 @@ internal class CornerGestureEngine {
     }
 
     private fun detectSide(x: Float, y: Float, config: CornerGestureConfig): CornerSide? {
-        return config.triggerRegion.detectSide(
+        return CornerTriggerRegion.detectSide(
             x = x,
             y = y,
+            displayWidth = config.displayWidth,
+            displayHeight = config.displayHeight,
+            zone = config.triggerZone,
             leftEnabled = config.leftEnabled,
             rightEnabled = config.rightEnabled,
         )

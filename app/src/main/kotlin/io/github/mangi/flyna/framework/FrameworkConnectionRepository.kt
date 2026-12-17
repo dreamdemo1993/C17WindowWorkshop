@@ -11,6 +11,7 @@ import io.github.mangi.flyna.config.ModuleSettingsSnapshot
 import io.github.mangi.flyna.config.OutsideTapCloseMode
 import io.github.mangi.flyna.config.PinnedTarget
 import io.github.mangi.flyna.config.PinnedTargetCodec
+import io.github.mangi.flyna.config.TriggerShape
 import java.util.IdentityHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -59,19 +60,34 @@ internal class FrameworkConnectionRepository(private val context: Context) {
             )
         }
 
-    fun setCornerArcLengthDp(rangeDp: Int) =
+    fun setCornerTriggerRangeDp(rangeDp: Int) =
         updateSettings {
             it.copy(
-                cornerArcLengthDp =
-                    ModulePreferences.coerceCornerArcLengthDp(rangeDp),
+                cornerTriggerRangeDp =
+                    ModulePreferences.coerceCornerTriggerRangeDp(rangeDp),
             )
+        }
+
+    fun setTriggerShape(shape: TriggerShape) =
+        updateSettings { it.copy(triggerShape = shape) }
+
+    fun setTriggerHorizontalDp(horizontalDp: Int) =
+        updateSettings {
+            it.copy(triggerHorizontalDp = ModulePreferences.coerceTriggerExtentDp(horizontalDp))
+        }
+
+    fun setTriggerVerticalDp(verticalDp: Int) =
+        updateSettings {
+            it.copy(triggerVerticalDp = ModulePreferences.coerceTriggerExtentDp(verticalDp))
+        }
+
+    fun setPanelScalePercent(percent: Int) =
+        updateSettings {
+            it.copy(panelScalePercent = ModulePreferences.coercePanelScalePercent(percent))
         }
 
     fun setOutsideTapCloseMode(mode: OutsideTapCloseMode) =
         updateSettings { it.copy(outsideTapCloseMode = mode) }
-
-    fun setCornerArcWidthDp(widthDp: Int) =
-        updateSettings { it.copy(cornerArcWidthDp = ModulePreferences.coerceCornerArcWidthDp(widthDp)) }
 
     fun setHandleSwipeUpToMiniEnabled(enabled: Boolean) =
         updateSettings { it.copy(handleSwipeUpToMiniEnabled = enabled) }
@@ -108,8 +124,10 @@ internal class FrameworkConnectionRepository(private val context: Context) {
             snapshot.copy(
                 leftCornerEnabled = if (bothDisabled) true else snapshot.leftCornerEnabled,
                 rightCornerEnabled = if (bothDisabled) true else snapshot.rightCornerEnabled,
-                cornerArcLengthDp = ModulePreferences.coerceCornerArcLengthDp(snapshot.cornerArcLengthDp),
-                cornerArcWidthDp = ModulePreferences.coerceCornerArcWidthDp(snapshot.cornerArcWidthDp),
+                cornerTriggerRangeDp = ModulePreferences.coerceCornerTriggerRangeDp(snapshot.cornerTriggerRangeDp),
+                triggerHorizontalDp = ModulePreferences.coerceTriggerExtentDp(snapshot.triggerHorizontalDp),
+                triggerVerticalDp = ModulePreferences.coerceTriggerExtentDp(snapshot.triggerVerticalDp),
+                panelScalePercent = ModulePreferences.coercePanelScalePercent(snapshot.panelScalePercent),
                 pinnedTargets = PinnedTargetCodec.normalize(snapshot.pinnedTargets),
             )
         }

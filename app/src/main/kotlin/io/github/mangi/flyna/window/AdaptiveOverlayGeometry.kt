@@ -81,6 +81,7 @@ internal object AdaptiveOverlayGeometry {
         fontScale: Float,
         panelItemCount: Int,
         anchorOnLeft: Boolean,
+        panelScale: Float = 1f,
     ): AdaptiveOverlayMetrics {
         require(width > 0f && height > 0f)
 
@@ -153,24 +154,41 @@ internal object AdaptiveOverlayGeometry {
         val bottom = height - safeInsets.bottom - outerMargin
         val bounds = OverlayBounds(left, bottom - panelHeight, left + panelWidth, bottom)
         val cornerRadius = min(plateDiameter * PANEL_CORNER_FRACTION, min(panelWidth, panelHeight) / 2)
+        val nativePanel =
+            PanelVisualMetrics(
+                bounds = bounds,
+                columns = columns,
+                cellHeight = cellHeight,
+                iconDiameter = panelIconDiameter,
+                labelTextSize = labelTextSize,
+                labelTopOffset = panelIconDiameter / 2 + labelGap,
+                contentHorizontalPadding = contentHorizontalPadding,
+                horizontalTextPadding = horizontalTextPadding,
+                topPadding = verticalPadding,
+                cornerRadius = cornerRadius,
+                maxScroll = (naturalPanelHeight - panelHeight).coerceAtLeast(0f),
+            )
+        val scale = panelScale.takeIf { it.isFinite() }?.coerceIn(0.5f, 1f) ?: 1f
+        val panel = if (scale == 1f) nativePanel else {
+            val scaledWidth = bounds.width * scale
+            val scaledHeight = bounds.height * scale
+            val scaledLeft = if (anchorOnLeft) bounds.left else bounds.right - scaledWidth
+            val scaledTop = bounds.bottom - scaledHeight
+            nativePanel.copy(
+                bounds = OverlayBounds(scaledLeft, scaledTop, scaledLeft + scaledWidth, bounds.bottom),
+                cellHeight = nativePanel.cellHeight * scale,
+                iconDiameter = nativePanel.iconDiameter * scale,
+                labelTextSize = nativePanel.labelTextSize * scale,
+                labelTopOffset = nativePanel.labelTopOffset * scale,
+                contentHorizontalPadding = nativePanel.contentHorizontalPadding * scale,
+                horizontalTextPadding = nativePanel.horizontalTextPadding * scale,
+                topPadding = nativePanel.topPadding * scale,
+                cornerRadius = nativePanel.cornerRadius * scale,
+                maxScroll = nativePanel.maxScroll * scale,
+            )
+        }
 
-        return AdaptiveOverlayMetrics(
-            radial = radial,
-            panel =
-                PanelVisualMetrics(
-                    bounds = bounds,
-                    columns = columns,
-                    cellHeight = cellHeight,
-                    iconDiameter = panelIconDiameter,
-                    labelTextSize = labelTextSize,
-                    labelTopOffset = panelIconDiameter / 2 + labelGap,
-                    contentHorizontalPadding = contentHorizontalPadding,
-                    horizontalTextPadding = horizontalTextPadding,
-                    topPadding = verticalPadding,
-                    cornerRadius = cornerRadius,
-                    maxScroll = (naturalPanelHeight - panelHeight).coerceAtLeast(0f),
-                ),
-        )
+        return AdaptiveOverlayMetrics(radial = radial, panel = panel)
     }
 
     private const val FALLBACK_ICON_FRACTION = 0.13f

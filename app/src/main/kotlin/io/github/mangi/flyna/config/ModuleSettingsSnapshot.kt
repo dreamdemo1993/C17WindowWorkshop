@@ -6,8 +6,15 @@ internal data class ModuleSettingsSnapshot(
     val enabled: Boolean = ModulePreferences.DEFAULT_ENABLED,
     val leftCornerEnabled: Boolean = ModulePreferences.DEFAULT_CORNER_ENABLED,
     val rightCornerEnabled: Boolean = ModulePreferences.DEFAULT_CORNER_ENABLED,
-    val cornerArcLengthDp: Int = ModulePreferences.DEFAULT_CORNER_ARC_LENGTH_DP,
-    val cornerArcWidthDp: Int = ModulePreferences.DEFAULT_CORNER_ARC_WIDTH_DP,
+    val cornerTriggerRangeDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
+    /** 触发热区形状（见 [TriggerShape]）；默认扇形。 */
+    val triggerShape: TriggerShape = TriggerShape.DEFAULT,
+    /** 触发热区横向长度 dp（三角形使用）；未配置时沿用扇形半径值。 */
+    val triggerHorizontalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
+    /** 触发热区纵向高度 dp（三角形使用）；未配置时沿用扇形半径值。 */
+    val triggerVerticalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
+    /** 「全部」面板整体缩放百分比。 */
+    val panelScalePercent: Int = ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
     val pinsSaved: Boolean = false,
     val pinnedTargets: List<PinnedTarget> = emptyList(),
     val outsideTapCloseMode: OutsideTapCloseMode =
@@ -31,12 +38,24 @@ internal data class ModuleSettingsSnapshot(
             .putBoolean(ModulePreferences.KEY_PAUSE_IN_LANDSCAPE, pauseInLandscape)
             .putBoolean(ModulePreferences.KEY_PAUSE_IN_GAME_MODE, pauseInGameMode)
             .putInt(
-                ModulePreferences.KEY_CORNER_ARC_LENGTH_DP,
-                ModulePreferences.coerceCornerArcLengthDp(cornerArcLengthDp),
+                ModulePreferences.KEY_CORNER_TRIGGER_RANGE_DP,
+                ModulePreferences.coerceCornerTriggerRangeDp(cornerTriggerRangeDp),
             )
             .putInt(
-                ModulePreferences.KEY_CORNER_ARC_WIDTH_DP,
-                ModulePreferences.coerceCornerArcWidthDp(cornerArcWidthDp),
+                ModulePreferences.KEY_TRIGGER_SHAPE,
+                triggerShape.storedValue,
+            )
+            .putInt(
+                ModulePreferences.KEY_TRIGGER_HORIZONTAL_DP,
+                ModulePreferences.coerceTriggerExtentDp(triggerHorizontalDp),
+            )
+            .putInt(
+                ModulePreferences.KEY_TRIGGER_VERTICAL_DP,
+                ModulePreferences.coerceTriggerExtentDp(triggerVerticalDp),
+            )
+            .putInt(
+                ModulePreferences.KEY_PANEL_SCALE_PERCENT,
+                ModulePreferences.coercePanelScalePercent(panelScalePercent),
             )
             .putInt(
                 ModulePreferences.KEY_OUTSIDE_TAP_CLOSE_MODE,
@@ -87,11 +106,38 @@ internal data class ModuleSettingsSnapshot(
                     ModulePreferences.KEY_RIGHT_CORNER_ENABLED,
                     ModulePreferences.DEFAULT_CORNER_ENABLED,
                 )
-            val cornerArcLengthDp =
-                ModulePreferences.coerceCornerArcLengthDp(
+            val cornerTriggerRangeDp =
+                ModulePreferences.coerceCornerTriggerRangeDp(
                     preferences.getInt(
-                        ModulePreferences.KEY_CORNER_ARC_LENGTH_DP,
-                        ModulePreferences.DEFAULT_CORNER_ARC_LENGTH_DP,
+                        ModulePreferences.KEY_CORNER_TRIGGER_RANGE_DP,
+                        ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
+                    ),
+                )
+            // 形状默认扇形；横/纵向长度未配置时沿用扇形半径值，切到三角形时热区尺度不突变。
+            val triggerShape =
+                TriggerShape.fromStoredValue(
+                    preferences.getInt(
+                        ModulePreferences.KEY_TRIGGER_SHAPE,
+                        TriggerShape.DEFAULT.storedValue,
+                    ),
+                )
+            fun storedTriggerExtentDp(key: String): Int =
+                ModulePreferences.coerceTriggerExtentDp(
+                    if (preferences.contains(key)) {
+                        preferences.getInt(key, cornerTriggerRangeDp)
+                    } else {
+                        cornerTriggerRangeDp
+                    },
+                )
+            val triggerHorizontalDp =
+                storedTriggerExtentDp(ModulePreferences.KEY_TRIGGER_HORIZONTAL_DP)
+            val triggerVerticalDp =
+                storedTriggerExtentDp(ModulePreferences.KEY_TRIGGER_VERTICAL_DP)
+            val panelScalePercent =
+                ModulePreferences.coercePanelScalePercent(
+                    preferences.getInt(
+                        ModulePreferences.KEY_PANEL_SCALE_PERCENT,
+                        ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
                     ),
                 )
             val outsideTapCloseMode =
@@ -118,10 +164,11 @@ internal data class ModuleSettingsSnapshot(
                 enabled = enabled,
                 leftCornerEnabled = if (bothCornersDisabled) true else leftEnabled,
                 rightCornerEnabled = if (bothCornersDisabled) true else rightEnabled,
-                cornerArcLengthDp = cornerArcLengthDp,
-                cornerArcWidthDp = ModulePreferences.coerceCornerArcWidthDp(
-                    preferences.getInt(ModulePreferences.KEY_CORNER_ARC_WIDTH_DP, ModulePreferences.DEFAULT_CORNER_ARC_WIDTH_DP),
-                ),
+                cornerTriggerRangeDp = cornerTriggerRangeDp,
+                triggerShape = triggerShape,
+                triggerHorizontalDp = triggerHorizontalDp,
+                triggerVerticalDp = triggerVerticalDp,
+                panelScalePercent = panelScalePercent,
                 pinsSaved = pinsSaved,
                 pinnedTargets = pins,
                 outsideTapCloseMode = outsideTapCloseMode,

@@ -31,7 +31,8 @@
     <!-- 首页概览 -->
     <string name="home_overview_title">概览</string>
     <string name="home_trigger_area_title">触发区域</string>
-    <string name="home_arc_width_value">弧宽 %1$d dp</string>
+    <string name="home_trigger_extent_badge">%1$d×%2$d dp</string>
+    <string name="home_trigger_extent_label">宽 × 高</string>
     <string name="home_pinned_title">快捷项</string>
     <string name="home_pinned_count_badge">%1$d / %2$d</string>
     <string name="home_pinned_more_only">仅显示更多</string>
@@ -72,8 +73,19 @@
     <string name="corner_trigger_side_both_short">双侧</string>
     <string name="corner_trigger_side_left_short">左下</string>
     <string name="corner_trigger_side_right_short">右下</string>
-    <string name="corner_trigger_range_title">弧长</string>
-    <string name="corner_arc_width_title">弧宽</string>
+    <string name="corner_trigger_range_title">角落触发范围</string>
+    <string name="corner_trigger_range_summary">扇形展开半径；范围内手势由扇形菜单接管</string>
+    <string name="trigger_shape_title">触发热区形状</string>
+    <string name="trigger_shape_summary">扇形按半径展开；三角形可分别设置横向与纵向长度</string>
+    <string name="trigger_shape_sector">扇形</string>
+    <string name="trigger_shape_triangle">三角形</string>
+    <string name="trigger_horizontal_title">热区横向长度</string>
+    <string name="trigger_horizontal_summary">沿屏幕底边的长度；直角边之一</string>
+    <string name="trigger_vertical_title">热区纵向高度</string>
+    <string name="trigger_vertical_summary">沿屏幕侧边的高度；直角边之一</string>
+    <string name="percent_value">%1$d%%</string>
+    <string name="panel_scale_title">面板缩放</string>
+    <string name="panel_scale_summary">「全部」面板的大小；调整后下次打开生效</string>
     <string name="dp_value">%1$d dp</string>
     <string name="outside_tap_close_title">点击小窗外关闭</string>
     <string name="outside_tap_mode_disabled">不执行</string>

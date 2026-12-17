@@ -9,7 +9,7 @@ import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
 import io.github.mangi.flyna.gesture.CornerSideBackHandoff
 import io.github.mangi.flyna.gesture.CornerStreamIdentity
-import io.github.mangi.flyna.gesture.CornerTriggerRegion
+import io.github.mangi.flyna.gesture.TriggerDisplayGeometry
 import io.github.mangi.flyna.platform.coloros.ColorOsInputEventDisplay
 import io.github.mangi.flyna.platform.coloros.ColorOsSideBackTarget
 import java.util.WeakHashMap
@@ -26,9 +26,9 @@ internal class SystemUiSideBackHook(
     private var lastFailureAt = -LOG_INTERVAL_MS
     private var lastReleaseAt = -LOG_INTERVAL_MS
 
-    fun update(region: CornerTriggerRegion?, leftEnabled: Boolean, rightEnabled: Boolean) {
+    fun update(geometry: TriggerDisplayGeometry?, leftEnabled: Boolean, rightEnabled: Boolean) {
         // 由输入所有者一次发布；GestureUI 不读取主线程的窗口集合，也不等待主线程。
-        eligibility = region?.let { Eligibility(it, leftEnabled, rightEnabled) }
+        eligibility = geometry?.let { Eligibility(it, leftEnabled, rightEnabled) }
     }
 
     fun install(classLoader: ClassLoader) {
@@ -52,7 +52,7 @@ internal class SystemUiSideBackHook(
                         val ready = eligibility?.takeIf { environmentAllowed() }
                         val shouldRelease = synchronized(states) {
                             states.getOrPut(owner) { CornerSideBackHandoff() }.request(
-                                identity, ready?.region, ready?.leftEnabled == true, ready?.rightEnabled == true,
+                                identity, ready?.geometry, ready?.leftEnabled == true, ready?.rightEnabled == true,
                                 nativeBuffering = ready != null && target.isBuffering(owner),
                             )
                         }
@@ -95,7 +95,7 @@ internal class SystemUiSideBackHook(
         module.log(Log.WARN, TAG, code, exception)
     }
 
-    private data class Eligibility(val region: CornerTriggerRegion, val leftEnabled: Boolean, val rightEnabled: Boolean)
+    private data class Eligibility(val geometry: TriggerDisplayGeometry, val leftEnabled: Boolean, val rightEnabled: Boolean)
 
     private companion object {
         const val TAG = "Flyna"

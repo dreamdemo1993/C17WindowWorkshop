@@ -126,11 +126,13 @@ internal class SystemUiNavigationFeedbackHook(
         val location = IntArray(2)
         view.getLocationOnScreen(location)
         if (event.rawX >= location[0] && event.rawX <= location[0] + view.width) return null
-        val region = DisplayCornerGeometry.read(view.context, settings.cornerArcLengthDp, settings.cornerArcWidthDp) ?: return null
+        val geometry = DisplayCornerGeometry.read(view.context, settings) ?: return null
         return AdaptiveCornerGestureConfig.create(
-            triggerRegion = region,
+            displayWidth = geometry.width,
+            displayHeight = geometry.height,
             touchSlop = touchSlop,
-            density = view.resources.displayMetrics.density,
+            density = geometry.density,
+            triggerZone = geometry.zone,
             leftEnabled = settings.leftCornerEnabled && canSuppress(CornerSide.Left),
             rightEnabled = settings.rightCornerEnabled && canSuppress(CornerSide.Right),
         )

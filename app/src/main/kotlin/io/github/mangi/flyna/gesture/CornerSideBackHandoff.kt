@@ -6,15 +6,15 @@ internal class CornerSideBackHandoff {
 
     fun request(
         identity: CornerStreamIdentity,
-        region: CornerTriggerRegion?,
+        geometry: TriggerDisplayGeometry?,
         leftEnabled: Boolean,
         rightEnabled: Boolean,
         nativeBuffering: Boolean,
     ): Boolean {
         if (release.matches(identity)) return false
         release.begin(identity)
-        if (identity.displayId != 0 || region == null || !nativeBuffering) return false
-        if (region.detectSide(identity.x, identity.y, leftEnabled, rightEnabled) == null) return false
+        if (identity.displayId != 0 || geometry == null || !nativeBuffering) return false
+        if (geometry.detectSide(identity.x, identity.y, leftEnabled, rightEnabled) == null) return false
         return release.request(identity)
     }
 }

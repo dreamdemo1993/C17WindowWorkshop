@@ -6,7 +6,15 @@ internal class CornerVisualGate {
         private set
 
     fun down(x: Float, y: Float, config: CornerGestureConfig) {
-        defersMoves = config.triggerRegion.detectSide(x, y, config.leftEnabled, config.rightEnabled) != null
+        defersMoves = CornerTriggerRegion.detectSide(
+            x = x,
+            y = y,
+            displayWidth = config.displayWidth,
+            displayHeight = config.displayHeight,
+            zone = config.triggerZone,
+            leftEnabled = config.leftEnabled,
+            rightEnabled = config.rightEnabled,
+        ) != null
     }
 
     fun finish() {

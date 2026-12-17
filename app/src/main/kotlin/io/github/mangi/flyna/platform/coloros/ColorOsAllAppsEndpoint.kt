@@ -156,7 +156,10 @@ internal class ColorOsAllAppsEndpoint(
                     current.deadline = deadline
                     current.phase = Phase.Opening
                     val content = current.content ?: return@safely
-                    val window = ColorOsAllAppsWindow(service, content,
+                    val window = ColorOsAllAppsWindow(
+                        context = service,
+                        content = content,
+                        panelScalePercent = configuration.snapshot.panelScalePercent,
                         onShown = {
                             if (request === current && current.phase == Phase.Opening) {
                                 current.phase = Phase.Shown

@@ -5,9 +5,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CornerSideBackHandoffTest {
-    private val region = CornerTriggerRegion.create(
-        1000f, 2000f, CornerArc(200f, 1800f, 200f), CornerArc(800f, 1800f, 200f),
-        rangeDp = 160, density = 2f, widthDp = 20,
+    private val region = TriggerDisplayGeometry(
+        width = 1000f,
+        height = 2000f,
+        density = 2f,
+        zone = TriggerHitZone.sector(320f),
     )
     private val leftDown = CornerStreamIdentity(6, 0, 0, 100L, 60f, 1940f)
 
@@ -32,7 +34,7 @@ class CornerSideBackHandoffTest {
     }
 
     @Test fun normalSideBackAndRectangleOutsideArcRemainNative() {
-        for (point in listOf(5f to 1000f, 195f to 1805f, 0f to 2000f)) {
+        for (point in listOf(5f to 1000f, 300f to 1805f, 0f to 1600f)) {
             assertFalse(CornerSideBackHandoff().request(
                 leftDown.copy(x = point.first, y = point.second), region, true, true, true,
             ))

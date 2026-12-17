@@ -6,10 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CornerGestureEngineTest {
-    private val region = CornerTriggerRegion.create(
-        1000f, 2000f, CornerArc(50f, 1950f, 50f), CornerArc(950f, 1950f, 50f), 84, 1f,
+    private val zone = TriggerHitZone.sector(84f)
+    private val config = CornerGestureConfig(
+        displayWidth = 1000f,
+        displayHeight = 2000f,
+        triggerZone = zone,
+        activationDistance = 8f,
+        reverseTolerance = 8f,
+        leftEnabled = true,
+        rightEnabled = true,
     )
-    private val config = CornerGestureConfig(region, 8f, 8f, true, true)
 
     @Test
     fun edgeDownArmsWithoutShowingMenuAndUpwardMovementRevealsOnce() {
@@ -91,9 +97,9 @@ class CornerGestureEngineTest {
     @Test
     fun startingOutsideArcCannotEnterAndActivateMidStream() {
         val engine = CornerGestureEngine()
-        assertEquals(GestureAction.PassThrough, engine.down(0, 40f, 1960f, config, 100L))
+        assertEquals(GestureAction.PassThrough, engine.down(0, 60f, 1940f, config, 100L))
         assertEquals(GestureAction.PassThrough, engine.move(0, 1, 16f, 1984f, config, 110L))
-        assertEquals(GestureAction.PassThrough, engine.move(0, 1, 40f, 1950f, config, 120L))
+        assertEquals(GestureAction.PassThrough, engine.move(0, 1, 60f, 1940f, config, 120L))
     }
 
     @Test
@@ -121,10 +127,10 @@ class CornerGestureEngineTest {
     }
 
     @Test
-    fun menuDistanceFollowsTouchSlopAndIgnoresArcLength() {
-        val small = AdaptiveCornerGestureConfig.create(region, 10f, 2f, true, true)
-        val wide = AdaptiveCornerGestureConfig.create(region.copy(arcLength = 160f), 10f, 2f, true, true)
-        val largeSlop = AdaptiveCornerGestureConfig.create(region, 30f, 2f, true, true)
+    fun menuDistanceFollowsTouchSlopAndIgnoresTriggerRange() {
+        val small = AdaptiveCornerGestureConfig.create(1000f, 2000f, 10f, 2f, zone, true, true)
+        val wide = AdaptiveCornerGestureConfig.create(1000f, 2000f, 10f, 2f, TriggerHitZone.sector(160f), true, true)
+        val largeSlop = AdaptiveCornerGestureConfig.create(1000f, 2000f, 30f, 2f, zone, true, true)
         assertEquals(10f, small.activationDistance, 0f)
         assertEquals(small.activationDistance, wide.activationDistance, 0f)
         assertEquals(30f, largeSlop.activationDistance, 0f)

@@ -36,6 +36,7 @@ import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import io.github.mangi.flyna.config.ModulePreferences
 import io.github.mangi.flyna.config.PinnedTarget
 import io.github.mangi.flyna.gesture.CornerSide
 import io.github.mangi.flyna.gesture.RadialGeometry
@@ -78,6 +79,8 @@ internal class CornerRadialOverlayView(
     private var latestY = 0f
     /** 是否隐藏扇形尾端的「更多」（三个点）按钮；由协调器在 begin 前按设置赋值。 */
     var moreSlotHidden: Boolean = false
+    /** 「全部」面板缩放百分比；由协调器在 begin 前按设置赋值。 */
+    var panelScalePercent: Int = 100
 
     private var selectedIndex: Int? = null
 
@@ -438,6 +441,7 @@ internal class CornerRadialOverlayView(
                 fontScale = resources.configuration.fontScale,
                 panelItemCount = catalog.panelAppCount,
                 anchorOnLeft = side == CornerSide.Left,
+                panelScale = ModulePreferences.coercePanelScalePercent(panelScalePercent) / 100f,
             )
         metrics = nextMetrics
         layout =

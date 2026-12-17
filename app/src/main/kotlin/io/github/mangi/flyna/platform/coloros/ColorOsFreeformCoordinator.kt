@@ -244,8 +244,8 @@ internal class ColorOsFreeformCoordinator(
 
     private fun prepareCornerInput(x: Float, y: Float): CornerSide? {
         if (!inputEnabled || morePanelActive || !isGestureEnvironmentAllowed()) return null
-        val region = DisplayCornerGeometry.read(context, lastSettings.cornerArcLengthDp, lastSettings.cornerArcWidthDp) ?: return null
-        val side = region.detectSide(x, y, lastSettings.leftCornerEnabled, lastSettings.rightCornerEnabled) ?: return null
+        val geometry = DisplayCornerGeometry.read(context, lastSettings) ?: return null
+        val side = geometry.detectSide(x, y, lastSettings.leftCornerEnabled, lastSettings.rightCornerEnabled) ?: return null
         pointerGeneration++
         entryLaunchGeneration++
         entryCatalog.cancelLaunch()
@@ -286,6 +286,7 @@ internal class ColorOsFreeformCoordinator(
         try {
             view = CornerRadialOverlayView(context, this)
             view.moreSlotHidden = lastSettings.radialMoreSlotHidden
+            view.panelScalePercent = lastSettings.panelScalePercent
             view.begin(
                 side = side,
                 catalog = catalogSnapshot,

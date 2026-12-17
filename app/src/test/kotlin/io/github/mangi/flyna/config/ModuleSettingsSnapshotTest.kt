@@ -65,8 +65,11 @@ class ModuleSettingsSnapshotTest {
     fun missingKeysUseProductDefaults() {
         val snapshot = ModuleSettingsSnapshot.readFrom(InMemoryPreferences())
 
-        assertEquals(84, snapshot.cornerArcLengthDp)
-        assertEquals(12, snapshot.cornerArcWidthDp)
+        assertEquals(84, snapshot.cornerTriggerRangeDp)
+        assertEquals(TriggerShape.Sector, snapshot.triggerShape)
+        assertEquals(84, snapshot.triggerHorizontalDp)
+        assertEquals(84, snapshot.triggerVerticalDp)
+        assertEquals(80, snapshot.panelScalePercent)
         assertEquals(OutsideTapCloseMode.SingleTap, snapshot.outsideTapCloseMode)
         assertTrue(snapshot.handleSwipeUpToMiniEnabled)
         assertTrue(snapshot.pauseInLandscape)
@@ -74,26 +77,43 @@ class ModuleSettingsSnapshotTest {
     }
 
     @Test
-    fun legacyArcLengthIsPreservedWhenWidthIsAdded() {
+    fun legacyTriggerRangeIsPreservedWhenShapeSettingsAreAdded() {
         val preferences = InMemoryPreferences("corner_trigger_range_dp" to 72)
         val restored = ModuleSettingsSnapshot.readFrom(preferences)
-        assertEquals(72, restored.cornerArcLengthDp)
-        assertEquals(12, restored.cornerArcWidthDp)
-        restored.copy(cornerArcWidthDp = 18).writeTo(preferences.edit()).commit()
+        assertEquals(72, restored.cornerTriggerRangeDp)
+        assertEquals(TriggerShape.Sector, restored.triggerShape)
+        assertEquals(72, restored.triggerHorizontalDp)
+        assertEquals(72, restored.triggerVerticalDp)
+        restored.copy(triggerShape = TriggerShape.Triangle, triggerVerticalDp = 60).writeTo(preferences.edit()).commit()
         val updated = ModuleSettingsSnapshot.readFrom(preferences)
-        assertEquals(72, updated.cornerArcLengthDp)
-        assertEquals(18, updated.cornerArcWidthDp)
+        assertEquals(72, updated.cornerTriggerRangeDp)
+        assertEquals(TriggerShape.Triangle, updated.triggerShape)
+        assertEquals(60, updated.triggerVerticalDp)
         assertEquals(72, preferences.getInt("corner_trigger_range_dp", -1))
     }
 
     @Test
-    fun arcWidthIsClampedOnReadAndWriteIndependentlyOfLength() {
-        val preferences = InMemoryPreferences(ModulePreferences.KEY_CORNER_ARC_WIDTH_DP to -20)
-        assertEquals(ModulePreferences.MIN_CORNER_ARC_WIDTH_DP, ModuleSettingsSnapshot.readFrom(preferences).cornerArcWidthDp)
-        ModuleSettingsSnapshot(cornerArcLengthDp = 88, cornerArcWidthDp = 200).writeTo(preferences.edit()).commit()
+    fun triggerShapeExtentsAndPanelScaleClampAndRoundTrip() {
+        val preferences = InMemoryPreferences(
+            ModulePreferences.KEY_TRIGGER_HORIZONTAL_DP to -20,
+            ModulePreferences.KEY_PANEL_SCALE_PERCENT to 999,
+        )
+        val read = ModuleSettingsSnapshot.readFrom(preferences)
+        assertEquals(ModulePreferences.MIN_TRIGGER_EXTENT_DP, read.triggerHorizontalDp)
+        assertEquals(ModulePreferences.MAX_PANEL_SCALE_PERCENT, read.panelScalePercent)
+        ModuleSettingsSnapshot(
+            cornerTriggerRangeDp = 88,
+            triggerShape = TriggerShape.Triangle,
+            triggerHorizontalDp = 200,
+            triggerVerticalDp = 10,
+            panelScalePercent = 5,
+        ).writeTo(preferences.edit()).commit()
         val updated = ModuleSettingsSnapshot.readFrom(preferences)
-        assertEquals(88, updated.cornerArcLengthDp)
-        assertEquals(ModulePreferences.MAX_CORNER_ARC_WIDTH_DP, updated.cornerArcWidthDp)
+        assertEquals(88, updated.cornerTriggerRangeDp)
+        assertEquals(TriggerShape.Triangle, updated.triggerShape)
+        assertEquals(ModulePreferences.MAX_TRIGGER_EXTENT_DP, updated.triggerHorizontalDp)
+        assertEquals(ModulePreferences.MIN_TRIGGER_EXTENT_DP, updated.triggerVerticalDp)
+        assertEquals(ModulePreferences.MIN_PANEL_SCALE_PERCENT, updated.panelScalePercent)
     }
 
     @Test
@@ -178,12 +198,12 @@ class ModuleSettingsSnapshotTest {
     fun cornerRangeIsClampedWhenRead() {
         val preferences =
             InMemoryPreferences(
-                ModulePreferences.KEY_CORNER_ARC_LENGTH_DP to 8,
+                ModulePreferences.KEY_CORNER_TRIGGER_RANGE_DP to 8,
             )
 
         val snapshot = ModuleSettingsSnapshot.readFrom(preferences)
 
-        assertEquals(24, snapshot.cornerArcLengthDp)
+        assertEquals(24, snapshot.cornerTriggerRangeDp)
     }
 
     @Test
@@ -204,25 +224,25 @@ class ModuleSettingsSnapshotTest {
     fun cornerRangeIsClampedAndRoundTripsWhenWritten() {
         val preferences = InMemoryPreferences()
         ModuleSettingsSnapshot(
-            cornerArcLengthDp = 200,
+            cornerTriggerRangeDp = 200,
         ).writeTo(preferences.edit()).commit()
 
         assertEquals(
             160,
-            preferences.getInt(ModulePreferences.KEY_CORNER_ARC_LENGTH_DP, 0),
+            preferences.getInt(ModulePreferences.KEY_CORNER_TRIGGER_RANGE_DP, 0),
         )
         val restored = ModuleSettingsSnapshot.readFrom(preferences)
-        assertEquals(160, restored.cornerArcLengthDp)
+        assertEquals(160, restored.cornerTriggerRangeDp)
     }
 
     @Test
     fun previousAndExtendedCornerLengthsRoundTripWithoutMigration() {
         for (length in listOf(24, 84, 92, 120, 160)) {
-            val preferences = InMemoryPreferences(ModulePreferences.KEY_CORNER_ARC_LENGTH_DP to length)
+            val preferences = InMemoryPreferences(ModulePreferences.KEY_CORNER_TRIGGER_RANGE_DP to length)
             val snapshot = ModuleSettingsSnapshot.readFrom(preferences)
-            assertEquals(length, snapshot.cornerArcLengthDp)
+            assertEquals(length, snapshot.cornerTriggerRangeDp)
             snapshot.writeTo(preferences.edit()).commit()
-            assertEquals(length, preferences.getInt(ModulePreferences.KEY_CORNER_ARC_LENGTH_DP, 0))
+            assertEquals(length, preferences.getInt(ModulePreferences.KEY_CORNER_TRIGGER_RANGE_DP, 0))
         }
     }
 }

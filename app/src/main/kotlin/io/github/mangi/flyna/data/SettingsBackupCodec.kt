@@ -4,6 +4,7 @@ import io.github.mangi.flyna.config.ModulePreferences
 import io.github.mangi.flyna.config.ModuleSettingsSnapshot
 import io.github.mangi.flyna.config.OutsideTapCloseMode
 import io.github.mangi.flyna.config.PinnedTargetCodec
+import io.github.mangi.flyna.config.TriggerShape
 import io.github.mangi.flyna.ui.theme.SupportedPaletteStyles
 import io.github.mangi.flyna.ui.theme.ThemeAccentColor
 import io.github.mangi.flyna.ui.theme.ThemeColorMode
@@ -34,8 +35,13 @@ internal data class FlynaBackupPayload(
         val enabled: Boolean = ModulePreferences.DEFAULT_ENABLED,
         val leftCornerEnabled: Boolean = ModulePreferences.DEFAULT_CORNER_ENABLED,
         val rightCornerEnabled: Boolean = ModulePreferences.DEFAULT_CORNER_ENABLED,
-        val cornerArcLengthDp: Int = ModulePreferences.DEFAULT_CORNER_ARC_LENGTH_DP,
-        val cornerArcWidthDp: Int = ModulePreferences.DEFAULT_CORNER_ARC_WIDTH_DP,
+        val cornerTriggerRangeDp: Int? = null,
+        /** 旧版（弧长/弧宽时期）备份字段，仅用于读取兼容。 */
+        val cornerArcLengthDp: Int? = null,
+        val triggerShape: Int = TriggerShape.DEFAULT.storedValue,
+        val triggerHorizontalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
+        val triggerVerticalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
+        val panelScalePercent: Int = ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
         val pinsSaved: Boolean = false,
         val pinnedTargets: String = "",
         val outsideTapCloseMode: Int = ModulePreferences.DEFAULT_OUTSIDE_TAP_CLOSE_MODE.storedValue,
@@ -81,8 +87,11 @@ internal object SettingsBackupCodec {
                     enabled = settings.enabled,
                     leftCornerEnabled = settings.leftCornerEnabled,
                     rightCornerEnabled = settings.rightCornerEnabled,
-                    cornerArcLengthDp = settings.cornerArcLengthDp,
-                    cornerArcWidthDp = settings.cornerArcWidthDp,
+                    cornerTriggerRangeDp = settings.cornerTriggerRangeDp,
+                    triggerShape = settings.triggerShape.storedValue,
+                    triggerHorizontalDp = settings.triggerHorizontalDp,
+                    triggerVerticalDp = settings.triggerVerticalDp,
+                    panelScalePercent = settings.panelScalePercent,
                     pinsSaved = settings.pinsSaved,
                     pinnedTargets = if (settings.pinsSaved) {
                         PinnedTargetCodec.encodeList(settings.pinnedTargets)
@@ -127,8 +136,13 @@ internal object SettingsBackupCodec {
                 enabled = m.enabled,
                 leftCornerEnabled = if (bothDisabled) true else m.leftCornerEnabled,
                 rightCornerEnabled = if (bothDisabled) true else m.rightCornerEnabled,
-                cornerArcLengthDp = ModulePreferences.coerceCornerArcLengthDp(m.cornerArcLengthDp),
-                cornerArcWidthDp = ModulePreferences.coerceCornerArcWidthDp(m.cornerArcWidthDp),
+                cornerTriggerRangeDp = ModulePreferences.coerceCornerTriggerRangeDp(
+                    m.cornerTriggerRangeDp ?: m.cornerArcLengthDp ?: ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
+                ),
+                triggerShape = TriggerShape.fromStoredValue(m.triggerShape),
+                triggerHorizontalDp = ModulePreferences.coerceTriggerExtentDp(m.triggerHorizontalDp),
+                triggerVerticalDp = ModulePreferences.coerceTriggerExtentDp(m.triggerVerticalDp),
+                panelScalePercent = ModulePreferences.coercePanelScalePercent(m.panelScalePercent),
                 pinsSaved = m.pinsSaved,
                 pinnedTargets = targets,
                 outsideTapCloseMode = OutsideTapCloseMode.fromStoredValue(m.outsideTapCloseMode),

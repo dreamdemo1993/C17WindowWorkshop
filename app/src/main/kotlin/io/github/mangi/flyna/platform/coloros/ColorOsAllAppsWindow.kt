@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.core.view.isNotEmpty
+import io.github.mangi.flyna.config.ModulePreferences
 import io.github.mangi.flyna.window.AllAppsPanelGeometry
 import io.github.mangi.flyna.window.AllAppsPanelMotion
 
@@ -24,6 +25,8 @@ import io.github.mangi.flyna.window.AllAppsPanelMotion
 internal class ColorOsAllAppsWindow(
     private val context: Context,
     val content: ColorOsAllAppsContent,
+    /** 「全部」面板整体缩放百分比（来自设置滑条）；内容按原生尺寸布局后等比缩放。 */
+    panelScalePercent: Int,
     private val onShown: () -> Unit,
     private val onClosed: () -> Unit,
     private val onExitStarted: () -> Unit,
@@ -43,6 +46,7 @@ internal class ColorOsAllAppsWindow(
     private val dimensions = content.dimensions()
     private val mode = content.mode()
     private val leftSide = content.leftSide()
+    private val panelScale = ModulePreferences.coercePanelScalePercent(panelScalePercent) / 100f
     private var insets: WindowInsets? = null
     private var backDispatcher: OnBackInvokedDispatcher? = null
     private val backCallback = OnBackInvokedCallback { back() }
@@ -95,18 +99,19 @@ internal class ColorOsAllAppsWindow(
         card.isClickable = true
         val metrics = manager.currentWindowMetrics
         val safe = metrics.windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        val initial = AllAppsPanelGeometry.calculate(
+        val native = AllAppsPanelGeometry.calculate(
             metrics.bounds.width(), metrics.bounds.height(), dimensions, mode, leftSide,
             safe.left, safe.top, safe.right, safe.bottom,
         )
-        // 几何结果以显示左上角为原点，RTL 不镜像窗口的物理位置。
+        // 卡片始终按原生面板尺寸布局，再整体缩放到设置的比例，避免网格被挤压变形。
         @SuppressLint("RtlHardcoded")
-        val cardLayout = FrameLayout.LayoutParams(initial.width, initial.height).apply {
-            leftMargin = initial.left
-            topMargin = initial.top
+        val cardLayout = FrameLayout.LayoutParams(native.width, native.height).apply {
+            leftMargin = native.left
+            topMargin = native.top
             gravity = Gravity.TOP or Gravity.LEFT
         }
         root.addView(card, cardLayout)
+        applyPanelOffset(native)
         root.setOnClickListener { dismiss() }
         root.setOnApplyWindowInsetsListener { _, value ->
             insets = value
@@ -145,11 +150,10 @@ internal class ColorOsAllAppsWindow(
                 card.isLayoutRequested || card.width != layout.width || card.height != layout.height ||
                 card.left != layout.leftMargin || card.top != layout.topMargin || !content.attachBlur()
             ) return false
-            card.pivotX = card.width / 2f
-            card.pivotY = card.height / 2f
+            applyPanelOffset(nativeBounds)
             val initial = AllAppsPanelMotion.enter(0f)
-            card.scaleX = initial.scale
-            card.scaleY = initial.scale
+            card.scaleX = initial.scale * panelScale
+            card.scaleY = initial.scale * panelScale
             content.view.alpha = initial.alpha
             card.alpha = 1f
             card.visibility = View.VISIBLE
@@ -224,20 +228,48 @@ internal class ColorOsAllAppsWindow(
         if (closed || root.width <= 0 || root.height <= 0) return
         val safe = insets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         val ime = insets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
-        val bounds = AllAppsPanelGeometry.calculate(
+        val native = AllAppsPanelGeometry.calculate(
             root.width, root.height, dimensions, mode, leftSide,
             safe?.left ?: 0, safe?.top ?: 0, safe?.right ?: 0, maxOf(safe?.bottom ?: 0, ime),
         )
+        nativeBounds = native
         val params = card.layoutParams as FrameLayout.LayoutParams
-        if (params.width == bounds.width && params.height == bounds.height &&
-            params.leftMargin == bounds.left && params.topMargin == bounds.top
-        ) return
-        params.width = bounds.width
-        params.height = bounds.height
-        params.leftMargin = bounds.left
-        params.topMargin = bounds.top
-        params.gravity = Gravity.TOP or Gravity.LEFT
-        card.layoutParams = params
+        if (params.width != native.width || params.height != native.height ||
+            params.leftMargin != native.left || params.topMargin != native.top
+        ) {
+            params.width = native.width
+            params.height = native.height
+            params.leftMargin = native.left
+            params.topMargin = native.top
+            params.gravity = Gravity.TOP or Gravity.LEFT
+            card.layoutParams = params
+        }
+        applyPanelOffset(native)
+    }
+
+    private var nativeBounds: AllAppsPanelGeometry.Bounds? = null
+
+    /** 缩小后的可视矩形：左右锚定呼出侧，竖屏垂直居中，其余模式顶部对齐。 */
+    private fun scaledBounds(native: AllAppsPanelGeometry.Bounds): AllAppsPanelGeometry.Bounds {
+        val width = (native.width * panelScale).toInt().coerceAtLeast(1)
+        val height = (native.height * panelScale).toInt().coerceAtLeast(1)
+        val left = if (leftSide) native.left else native.left + native.width - width
+        val top = if (mode == AllAppsPanelGeometry.Mode.Portrait) {
+            native.top + (native.height - height) / 2
+        } else {
+            native.top
+        }
+        return AllAppsPanelGeometry.Bounds(left, top, width, height)
+    }
+
+    /** 围绕中心按 panelScale 缩放，并平移使可视区域恰好落在缩放后的矩形内。 */
+    private fun applyPanelOffset(native: AllAppsPanelGeometry.Bounds?) {
+        val bounds = native ?: return
+        val scaled = scaledBounds(bounds)
+        card.pivotX = bounds.width / 2f
+        card.pivotY = bounds.height / 2f
+        card.translationX = (scaled.left + scaled.width / 2f) - (bounds.left + bounds.width / 2f)
+        card.translationY = (scaled.top + scaled.height / 2f) - (bounds.top + bounds.height / 2f)
     }
 
     private fun startAnimation() {
@@ -258,10 +290,9 @@ internal class ColorOsAllAppsWindow(
         // 材质底色不参与入场渐变，只有内容淡入；避免暗色桌面透入后再变亮。
         card.alpha = if (exiting) frame.alpha else 1f
         content.view.alpha = if (exiting) 1f else frame.alpha
-        card.pivotX = card.width / 2f
-        card.pivotY = card.height / 2f
-        card.scaleX = frame.scale
-        card.scaleY = frame.scale
+        applyPanelOffset(nativeBounds)
+        card.scaleX = frame.scale * panelScale
+        card.scaleY = frame.scale * panelScale
         content.updateBlur(if (exiting) frame.alpha else 1f)
         if (exiting && (frame.alpha <= AllAppsPanelMotion.EXIT_ALPHA_THRESHOLD || elapsed >= AllAppsPanelMotion.MAX_DURATION_MS)) {
             finishExit()
@@ -276,8 +307,8 @@ internal class ColorOsAllAppsWindow(
         entering = false
         card.alpha = 1f
         content.view.alpha = 1f
-        card.scaleX = 1f
-        card.scaleY = 1f
+        card.scaleX = panelScale
+        card.scaleY = panelScale
         content.updateBlur(1f)
         if (!notified) {
             notified = true

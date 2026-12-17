@@ -79,9 +79,16 @@ internal class FlynaViewModel(private val container: AppContainer) : ViewModel()
     fun setCornerSides(leftEnabled: Boolean, rightEnabled: Boolean) =
         frameworkRepository.setCornerSides(leftEnabled, rightEnabled)
 
-    fun setCornerArcLengthDp(lengthDp: Int) = frameworkRepository.setCornerArcLengthDp(lengthDp)
+    fun setCornerTriggerRangeDp(rangeDp: Int) = frameworkRepository.setCornerTriggerRangeDp(rangeDp)
 
-    fun setCornerArcWidthDp(widthDp: Int) = frameworkRepository.setCornerArcWidthDp(widthDp)
+    fun setTriggerShape(shape: io.github.mangi.flyna.config.TriggerShape) =
+        frameworkRepository.setTriggerShape(shape)
+
+    fun setTriggerHorizontalDp(horizontalDp: Int) = frameworkRepository.setTriggerHorizontalDp(horizontalDp)
+
+    fun setTriggerVerticalDp(verticalDp: Int) = frameworkRepository.setTriggerVerticalDp(verticalDp)
+
+    fun setPanelScalePercent(percent: Int) = frameworkRepository.setPanelScalePercent(percent)
 
     fun setOutsideTapCloseMode(mode: OutsideTapCloseMode) =
         frameworkRepository.setOutsideTapCloseMode(mode)
