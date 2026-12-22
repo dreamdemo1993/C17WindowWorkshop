@@ -4,14 +4,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import io.github.mangi.flyna.BuildConfig
 
-/** 校验系统包身份与组件权限；功能兼容性由宿主接口和 DexKit 查询另行确认。 */
+/** 校验系统包身份与组件权限；功能兼容性由侧边栏条目接口探测另行确认。 */
 internal object ColorOsSidebarTarget {
     const val PACKAGE_NAME = "com.coloros.smartsidebar"
     const val PROCESS_NAME = "$PACKAGE_NAME:ui"
     const val SERVICE_CLASS = "com.oplus.smartsidebar.panelview.edgepanel.UIService"
-    const val BIND_ACTION = "${BuildConfig.APPLICATION_ID}.action.BIND_ALL_APPS_V1"
     const val REQUIRED_PERMISSION = "oppo.permission.OPPO_COMPONENT_SAFE"
     const val PROVIDER_AUTHORITY = "com.coloros.sidebar"
     const val PREPARE_METHOD = "bindServiceForTransferDock"

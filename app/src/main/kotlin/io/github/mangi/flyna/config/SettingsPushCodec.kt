@@ -30,7 +30,6 @@ internal object SettingsPushCodec {
                 triggerShape = snapshot.triggerShape.storedValue,
                 triggerHorizontalDp = snapshot.triggerHorizontalDp,
                 triggerVerticalDp = snapshot.triggerVerticalDp,
-                panelScalePercent = snapshot.panelScalePercent,
                 radialRadiusPercent = snapshot.radialRadiusPercent,
                 pinsSaved = snapshot.pinsSaved,
                 pinnedTargets = if (snapshot.pinsSaved) {
@@ -42,7 +41,6 @@ internal object SettingsPushCodec {
                 handleSwipeUpToMiniEnabled = snapshot.handleSwipeUpToMiniEnabled,
                 pauseInLandscape = snapshot.pauseInLandscape,
                 pauseInGameMode = snapshot.pauseInGameMode,
-                radialMoreSlotHidden = snapshot.radialMoreSlotHidden,
                 toolIconOverrides = if (includeToolIconOverrides) snapshot.toolIconOverrides else emptyMap(),
             ),
         )
@@ -65,7 +63,6 @@ internal object SettingsPushCodec {
             triggerShape = TriggerShape.fromStoredValue(payload.triggerShape),
             triggerHorizontalDp = ModulePreferences.coerceTriggerExtentDp(payload.triggerHorizontalDp),
             triggerVerticalDp = ModulePreferences.coerceTriggerExtentDp(payload.triggerVerticalDp),
-            panelScalePercent = ModulePreferences.coercePanelScalePercent(payload.panelScalePercent),
             radialRadiusPercent = ModulePreferences.coerceRadialRadiusPercent(payload.radialRadiusPercent),
             pinsSaved = payload.pinsSaved,
             pinnedTargets = if (payload.pinsSaved) {
@@ -77,7 +74,6 @@ internal object SettingsPushCodec {
             handleSwipeUpToMiniEnabled = payload.handleSwipeUpToMiniEnabled,
             pauseInLandscape = payload.pauseInLandscape,
             pauseInGameMode = payload.pauseInGameMode,
-            radialMoreSlotHidden = payload.radialMoreSlotHidden,
             toolIconOverrides = payload.toolIconOverrides,
         )
     }
@@ -94,7 +90,6 @@ internal object SettingsPushCodec {
         val triggerShape: Int = TriggerShape.DEFAULT.storedValue,
         val triggerHorizontalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
         val triggerVerticalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
-        val panelScalePercent: Int = ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
         val radialRadiusPercent: Int = ModulePreferences.DEFAULT_RADIAL_RADIUS_PERCENT,
         val pinsSaved: Boolean = false,
         val pinnedTargets: String = "",
@@ -102,7 +97,6 @@ internal object SettingsPushCodec {
         val handleSwipeUpToMiniEnabled: Boolean = ModulePreferences.DEFAULT_HANDLE_SWIPE_UP_TO_MINI_ENABLED,
         val pauseInLandscape: Boolean = ModulePreferences.DEFAULT_PAUSE_IN_LANDSCAPE,
         val pauseInGameMode: Boolean = ModulePreferences.DEFAULT_PAUSE_IN_GAME_MODE,
-        val radialMoreSlotHidden: Boolean = ModulePreferences.DEFAULT_RADIAL_MORE_SLOT_HIDDEN,
         val toolIconOverrides: Map<String, String> = emptyMap(),
     )
 }

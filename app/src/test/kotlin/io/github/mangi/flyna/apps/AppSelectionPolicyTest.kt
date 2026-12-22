@@ -15,12 +15,4 @@ class AppSelectionPolicyTest {
         val many = (1..8).map { "pin-$it" }
         assertEquals(many.take(6), AppSelectionPolicy.radialItems(many, { it }, 6))
     }
-
-    @Test
-    fun panelItemsExcludeRadialItemsInOrder() {
-        assertEquals(
-            listOf("b", "c"),
-            AppSelectionPolicy.panelItems(listOf("a", "b", "c", "b"), setOf("a"), { it }),
-        )
-    }
 }

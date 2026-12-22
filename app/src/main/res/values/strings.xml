@@ -35,7 +35,7 @@
     <string name="home_trigger_extent_label">宽 × 高</string>
     <string name="home_pinned_title">快捷项</string>
     <string name="home_pinned_count_badge">%1$d / %2$d</string>
-    <string name="home_pinned_more_only">仅显示更多</string>
+    <string name="home_pinned_more_only">请先在「快捷项」中添加应用或工具</string>
     <string name="home_interaction_mini">上滑迷你窗</string>
     <string name="home_interaction_landscape">横屏暂停</string>
     <string name="home_interaction_game">游戏暂停</string>
@@ -85,9 +85,7 @@
     <string name="trigger_vertical_summary">沿屏幕侧边的高度；直角边之一</string>
     <string name="percent_value">%1$d%%</string>
     <string name="radial_radius_title">图标距离角落</string>
-    <string name="radial_radius_summary">扇形菜单 5 个图标到右下角的距离；调整后下次展开生效</string>
-    <string name="panel_scale_title">面板缩放</string>
-    <string name="panel_scale_summary">「全部」面板的大小；调整后下次打开生效</string>
+    <string name="radial_radius_summary">扇形菜单图标到触发角的距离；调整后下次展开生效</string>
     <string name="dp_value">%1$d dp</string>
     <string name="outside_tap_close_title">点击小窗外关闭</string>
     <string name="outside_tap_mode_disabled">不执行</string>
@@ -99,17 +97,15 @@
     <string name="handle_swipe_up_to_mini_title">上滑横条切换迷你窗</string>
     <string name="pause_in_landscape_title">横屏时暂停</string>
     <string name="pause_in_game_mode_title">游戏模式时暂停</string>
-    <string name="radial_more_hidden_title">隐藏「更多」按钮</string>
-    <string name="radial_more_hidden_summary">扇形菜单不再显示三个点的「更多」入口，全部应用仅可从其他入口打开</string>
     <string name="tool_icon_edit_action">更换图标</string>
     <string name="tool_icon_reset_action">恢复默认图标</string>
 
     <!-- 快捷项页 -->
     <string name="added_apps_title">已固定 · %1$d/%2$d</string>
-    <string name="added_apps_empty_hint">未固定时默认显示最近使用</string>
+    <string name="added_apps_empty_hint">尚未固定应用或工具</string>
     <string name="pinned_clear_action">清空</string>
     <string name="pinned_clear_dialog_title">清空已固定快捷项</string>
-    <string name="pinned_clear_dialog_summary">清空后扇形菜单将默认展示最近使用的应用。</string>
+    <string name="pinned_clear_dialog_summary">清空后扇形菜单不会显示，角落手势将交还系统。</string>
     <string name="pinned_tab_apps">应用</string>
     <string name="pinned_tab_shortcuts">工具与快捷</string>
     <string name="pinned_shortcuts_empty">暂无可用工具与快捷入口</string>
@@ -122,7 +118,7 @@
     <string name="no_matching_apps">无匹配结果</string>
     <string name="sidebar_catalog_loading">正在读取侧边栏目录</string>
     <string name="sidebar_catalog_unavailable">侧边栏目录暂不可用</string>
-    <string name="sidebar_catalog_retry_summary">需开启智能侧边栏，点此重试</string>
+    <string name="sidebar_catalog_retry_summary">侧边栏目录暂不可用，点此重试</string>
 
     <!-- 外观设置 -->
     <string name="settings_theme_title">外观</string>
@@ -152,16 +148,12 @@
     <string name="theme_palette_monochrome">单色</string>
     <string name="theme_summary_monet">动态取色</string>
 
-    <!-- 备份与恢复 -->
-    <string name="settings_backup_title">导出配置</string>
-    <string name="settings_restore_title">导入配置</string>
-    <string name="backup_exported_all">已导出外观与模块配置</string>
-    <string name="backup_exported_appearance">已导出外观配置</string>
+    <!-- 设置导出 -->
+    <string name="settings_backup_title">导出设置</string>
+    <string name="settings_backup_summary">仅供留存，本版本不支持导入；不含自定义工具图标</string>
+    <string name="backup_exported_all">已导出外观与模块配置（不含自定义工具图标，仅供留存）</string>
+    <string name="backup_exported_appearance">已导出外观配置（仅供留存）</string>
     <string name="backup_export_failed">导出配置失败</string>
-    <string name="backup_imported_all">已恢复外观与模块配置</string>
-    <string name="backup_imported_appearance_only">已恢复外观配置（框架未连接，未写入模块设置）</string>
-    <string name="backup_import_invalid">配置文件格式无效</string>
-    <string name="backup_import_failed">读取配置文件失败</string>
 
     <!-- 关于 -->
     <string name="about_title">关于</string>

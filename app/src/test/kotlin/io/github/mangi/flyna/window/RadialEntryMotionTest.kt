@@ -92,14 +92,14 @@ class RadialEntryMotionTest {
 
     @Test
     fun staggeredItemsFanOutInOrderAndAllSettleAtFullProgress() {
-        val midLower = RadialEntryMotion.sampleItem(0.25f, slot = 0, itemCount = 7)
-        val midUpper = RadialEntryMotion.sampleItem(0.25f, slot = 6, itemCount = 7)
+        val midLower = RadialEntryMotion.sampleItem(0.25f, slot = 0, itemCount = 6)
+        val midUpper = RadialEntryMotion.sampleItem(0.25f, slot = 5, itemCount = 6)
         assertTrue(midLower.radialProgress > midUpper.radialProgress)
         assertTrue(midUpper.angularOffsetDegrees > midLower.angularOffsetDegrees)
 
-        for (slot in 0 until 7) {
-            val start = RadialEntryMotion.sampleItem(0f, slot, 7)
-            val settled = RadialEntryMotion.sampleItem(1f, slot, 7)
+        for (slot in 0 until 6) {
+            val start = RadialEntryMotion.sampleItem(0f, slot, 6)
+            val settled = RadialEntryMotion.sampleItem(1f, slot, 6)
             assertEquals(0.72f, start.radialProgress, 0f)
             assertEquals(1f, settled.radialProgress, 0f)
             assertEquals(0f, settled.angularOffsetDegrees, 0f)

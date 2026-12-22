@@ -1,6 +1,6 @@
 package io.github.mangi.flyna.window
 
-/** 扇形与全部面板使用同一遮罩强度，避免交接时桌面亮度改变。 */
+/** 扇形使用的遮罩强度。 */
 internal object OverlayBackdrop {
     const val MAX_ALPHA = 0.1f
 

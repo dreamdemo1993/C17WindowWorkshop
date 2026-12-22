@@ -11,7 +11,7 @@ internal object CornerInputProtocol {
     const val ACTION = "${BuildConfig.APPLICATION_ID}.action.BIND_CORNER_INPUT_V1"
     const val PERMISSION = "android.permission.STATUS_BAR_SERVICE"
     const val SYSTEM_UI = "com.android.systemui"
-    const val VERSION = 1
+    const val VERSION = 2
     const val READY = 1
     const val PREPARE = 2
     const val ACCEPT = 3
@@ -20,12 +20,14 @@ internal object CornerInputProtocol {
     const val MOVE = 6
     const val UP = 7
     const val CANCEL = 8
+    const val ENTRY_READY = 9
     const val ID = "id"
     const val TIME = "time"
     const val X = "x"
     const val Y = "y"
     const val DISPLAY = "display"
     const val REPLY = "reply"
+    const val ENTRIES_READY = "entriesReady"
     const val MAX_EVENT_AGE_MS = CornerInputSession.DEFAULT_MAX_EVENT_AGE_MILLIS
     const val SESSION_TIMEOUT_MS = CornerInputSession.DEFAULT_TIMEOUT_MILLIS
 

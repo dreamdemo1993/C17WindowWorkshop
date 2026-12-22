@@ -53,17 +53,14 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.BackupData
 import top.yukonga.miuix.kmp.icon.glass.FlipRight
 import top.yukonga.miuix.kmp.icon.glass.ExpandList
-import top.yukonga.miuix.kmp.icon.glass.FullScreen
 import top.yukonga.miuix.kmp.icon.glass.GameConsole
 import top.yukonga.miuix.kmp.icon.glass.IcSmallWindow
-import top.yukonga.miuix.kmp.icon.glass.Import
 import top.yukonga.miuix.kmp.icon.glass.Info
 import top.yukonga.miuix.kmp.icon.glass.LengthConversion
 import top.yukonga.miuix.kmp.icon.glass.RotateLeft
 import top.yukonga.miuix.kmp.icon.glass.SmallWindowFold
 import top.yukonga.miuix.kmp.icon.glass.SwapSmallWindows
 import top.yukonga.miuix.kmp.icon.glass.Theme
-import top.yukonga.miuix.kmp.icon.glass.ZoomRing
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -81,16 +78,13 @@ internal fun SettingsScreen(
     onTriggerShapeChange: (TriggerShape) -> Unit,
     onTriggerHorizontalChange: (Int) -> Unit,
     onTriggerVerticalChange: (Int) -> Unit,
-    onPanelScaleChange: (Int) -> Unit,
     onRadialRadiusChange: (Int) -> Unit,
     onOutsideTapCloseModeChange: (OutsideTapCloseMode) -> Unit,
     onHandleSwipeUpToMiniEnabledChange: (Boolean) -> Unit,
     onPauseInLandscapeChange: (Boolean) -> Unit,
     onPauseInGameModeChange: (Boolean) -> Unit,
-    onRadialMoreSlotHiddenChange: (Boolean) -> Unit,
     onNavigateTheme: () -> Unit,
     onExportBackup: () -> Unit,
-    onImportBackup: () -> Unit,
     onNavigateAbout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -259,19 +253,6 @@ internal fun SettingsScreen(
                             onCommit = onRadialRadiusChange,
                         )
                     },
-                    CardItem("panelScale") {
-                        PercentSliderPreference(
-                            icon = MiuixIcons.Glass.FullScreen,
-                            confirmedValue = state.settings.panelScalePercent,
-                            isUpdating = state.isUpdating,
-                            enabled = featuresEnabled,
-                            title = stringResource(R.string.panel_scale_title),
-                            summary = stringResource(R.string.panel_scale_summary),
-                            valueRange = ModulePreferences.MIN_PANEL_SCALE_PERCENT..ModulePreferences.MAX_PANEL_SCALE_PERCENT,
-                            coerce = ModulePreferences::coercePanelScalePercent,
-                            onCommit = onPanelScaleChange,
-                        )
-                    },
                 ),
             )
 
@@ -324,16 +305,6 @@ internal fun SettingsScreen(
                             startAction = { SettingIcon(MiuixIcons.Glass.GameConsole, featuresEnabled) },
                         )
                     },
-                    CardItem("radialMoreHidden") {
-                        SwitchPreference(
-                            checked = state.settings.radialMoreSlotHidden,
-                            onCheckedChange = onRadialMoreSlotHiddenChange,
-                            title = stringResource(R.string.radial_more_hidden_title),
-                            summary = stringResource(R.string.radial_more_hidden_summary),
-                            enabled = featuresEnabled,
-                            startAction = { SettingIcon(MiuixIcons.Glass.IcSmallWindow, featuresEnabled) },
-                        )
-                    },
                 ),
             )
 
@@ -357,15 +328,9 @@ internal fun SettingsScreen(
                     CardItem("backup") {
                         ArrowPreference(
                             title = stringResource(R.string.settings_backup_title),
+                            summary = stringResource(R.string.settings_backup_summary),
                             startAction = { SettingIcon(MiuixIcons.Glass.BackupData) },
                             onClick = onExportBackup,
-                        )
-                    },
-                    CardItem("restore") {
-                        ArrowPreference(
-                            title = stringResource(R.string.settings_restore_title),
-                            startAction = { SettingIcon(MiuixIcons.Glass.Import) },
-                            onClick = onImportBackup,
                         )
                     },
                     CardItem("about") {

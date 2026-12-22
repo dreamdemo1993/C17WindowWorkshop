@@ -46,17 +46,15 @@ class ModuleSettingsSnapshotTest {
     }
 
     @Test
-    fun radialMoreHiddenAndToolIconOverridesRoundTrip() {
+    fun toolIconOverridesRoundTrip() {
         val preferences = InMemoryPreferences()
         val overrides = mapOf("capture" to "iVBORw0KGgo=", "record" to "AAAA")
-        val snapshot = ModuleSettingsSnapshot(radialMoreSlotHidden = true, toolIconOverrides = overrides)
+        val snapshot = ModuleSettingsSnapshot(toolIconOverrides = overrides)
         snapshot.writeTo(preferences.edit()).commit()
         val restored = ModuleSettingsSnapshot.readFrom(preferences)
-        assertTrue(restored.radialMoreSlotHidden)
         assertEquals(overrides, restored.toolIconOverrides)
 
         ModuleSettingsSnapshot().writeTo(preferences.edit()).commit()
-        assertFalse(ModuleSettingsSnapshot.readFrom(preferences).radialMoreSlotHidden)
         assertTrue(ModuleSettingsSnapshot.readFrom(preferences).toolIconOverrides.isEmpty())
         assertFalse(preferences.contains(ModulePreferences.KEY_TOOL_ICON_OVERRIDES))
     }
@@ -69,7 +67,6 @@ class ModuleSettingsSnapshotTest {
         assertEquals(TriggerShape.Sector, snapshot.triggerShape)
         assertEquals(84, snapshot.triggerHorizontalDp)
         assertEquals(84, snapshot.triggerVerticalDp)
-        assertEquals(80, snapshot.panelScalePercent)
         assertEquals(OutsideTapCloseMode.SingleTap, snapshot.outsideTapCloseMode)
         assertTrue(snapshot.handleSwipeUpToMiniEnabled)
         assertTrue(snapshot.pauseInLandscape)
@@ -93,27 +90,23 @@ class ModuleSettingsSnapshotTest {
     }
 
     @Test
-    fun triggerShapeExtentsAndPanelScaleClampAndRoundTrip() {
+    fun triggerShapeExtentsClampAndRoundTrip() {
         val preferences = InMemoryPreferences(
             ModulePreferences.KEY_TRIGGER_HORIZONTAL_DP to -20,
-            ModulePreferences.KEY_PANEL_SCALE_PERCENT to 999,
         )
         val read = ModuleSettingsSnapshot.readFrom(preferences)
         assertEquals(ModulePreferences.MIN_TRIGGER_EXTENT_DP, read.triggerHorizontalDp)
-        assertEquals(ModulePreferences.MAX_PANEL_SCALE_PERCENT, read.panelScalePercent)
         ModuleSettingsSnapshot(
             cornerTriggerRangeDp = 88,
             triggerShape = TriggerShape.Triangle,
             triggerHorizontalDp = 200,
             triggerVerticalDp = 10,
-            panelScalePercent = 5,
         ).writeTo(preferences.edit()).commit()
         val updated = ModuleSettingsSnapshot.readFrom(preferences)
         assertEquals(88, updated.cornerTriggerRangeDp)
         assertEquals(TriggerShape.Triangle, updated.triggerShape)
         assertEquals(ModulePreferences.MAX_TRIGGER_EXTENT_DP, updated.triggerHorizontalDp)
         assertEquals(ModulePreferences.MIN_TRIGGER_EXTENT_DP, updated.triggerVerticalDp)
-        assertEquals(ModulePreferences.MIN_PANEL_SCALE_PERCENT, updated.panelScalePercent)
     }
 
     @Test
@@ -132,6 +125,21 @@ class ModuleSettingsSnapshotTest {
         assertEquals(expected, ModuleSettingsSnapshot.readFrom(preferences))
         assertEquals("retired", preferences.getString("radial_icon_size_percent_v1", null))
         assertEquals("retired", preferences.getString("radial_icon_roundness_percent_v1", null))
+    }
+
+    @Test
+    fun retiredMoreAndPanelSettingsAreIgnoredAndLeftUntouched() {
+        val preferences = InMemoryPreferences(
+            "radial_more_slot_hidden_v1" to true,
+            "panel_scale_percent_v1" to 50,
+        )
+        val expected = ModuleSettingsSnapshot()
+        val actual = ModuleSettingsSnapshot.readFrom(preferences)
+        assertEquals(expected, actual)
+        actual.writeTo(preferences.edit()).commit()
+        assertTrue(preferences.getBoolean("radial_more_slot_hidden_v1", false))
+        assertEquals(50, preferences.getInt("panel_scale_percent_v1", 0))
+        assertEquals(expected, ModuleSettingsSnapshot.readFrom(preferences))
     }
 
     @Test

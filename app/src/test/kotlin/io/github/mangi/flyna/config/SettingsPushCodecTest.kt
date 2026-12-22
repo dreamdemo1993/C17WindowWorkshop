@@ -15,7 +15,6 @@ class SettingsPushCodecTest {
             triggerShape = TriggerShape.Triangle,
             triggerHorizontalDp = 140,
             triggerVerticalDp = 60,
-            panelScalePercent = 65,
             radialRadiusPercent = 55,
             pinsSaved = true,
             pinnedTargets = listOf(
@@ -26,7 +25,6 @@ class SettingsPushCodecTest {
             handleSwipeUpToMiniEnabled = false,
             pauseInLandscape = false,
             pauseInGameMode = false,
-            radialMoreSlotHidden = true,
             toolIconOverrides = mapOf("screen_record" to "iVBORw0KGgo="),
         )
         val decoded = SettingsPushCodec.decode(SettingsPushCodec.encode(original))
@@ -46,13 +44,11 @@ class SettingsPushCodecTest {
         val raw = SettingsPushCodec.encode(
             ModuleSettingsSnapshot(
                 cornerTriggerRangeDp = 999,
-                panelScalePercent = 5,
                 radialRadiusPercent = 999,
             ),
         )
         val decoded = SettingsPushCodec.decode(raw)!!
         assertEquals(ModulePreferences.MAX_CORNER_TRIGGER_RANGE_DP, decoded.cornerTriggerRangeDp)
-        assertEquals(ModulePreferences.MIN_PANEL_SCALE_PERCENT, decoded.panelScalePercent)
         assertEquals(ModulePreferences.MAX_RADIAL_RADIUS_PERCENT, decoded.radialRadiusPercent)
     }
 }

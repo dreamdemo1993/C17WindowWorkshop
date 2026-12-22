@@ -1,5 +1,24 @@
 package io.github.mangi.flyna.window
 
+import io.github.mangi.flyna.config.ModulePreferences
+
+internal data class OverlaySafeInsets(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val right: Float = 0f,
+    val bottom: Float = 0f,
+)
+
+internal data class RadialVisualMetrics(
+    val radius: Float,
+    val plateDiameter: Float,
+    val iconDiameter: Float,
+    val selectionEnterRadius: Float,
+    val selectionKeepRadius: Float,
+    val itemPadding: Float,
+    val pixelsPerBaseDp: Float,
+)
+
 /** 扇形与图标共享屏幕比例；条目数量只改变角度，不改变半径。 */
 internal object RadialIconGeometry {
     private const val BASE_SHORT_EDGE_DP = 400f
@@ -17,7 +36,7 @@ internal object RadialIconGeometry {
     ): RadialVisualMetrics {
         require(width.isFinite() && width > 0f && height.isFinite() && height > 0f)
         require(density.isFinite() && density > 0f)
-        require(itemCount in 1..7)
+        require(itemCount in 1..ModulePreferences.MAX_PINNED_APPS)
         require(radiusScale.isFinite() && radiusScale > 0f)
         val safeWidth = (width - safeInsets.left - safeInsets.right).coerceAtLeast(0f)
         val safeHeight = (height - safeInsets.top - safeInsets.bottom).coerceAtLeast(0f)

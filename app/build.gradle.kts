@@ -17,8 +17,8 @@ android {
         minSdk = 35
         targetSdk = 37
         //noinspection HighAppVersionCode
-        versionCode = 2026121703
-        versionName = "0.2.3"
+        versionCode = 2026122301
+        versionName = "0.2.4"
 
         ndk {
             abiFilters += "arm64-v8a"

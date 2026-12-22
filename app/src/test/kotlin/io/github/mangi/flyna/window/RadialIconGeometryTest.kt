@@ -4,17 +4,18 @@ import io.github.mangi.flyna.gesture.CornerSide
 import io.github.mangi.flyna.gesture.RadialGeometry
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RadialIconGeometryTest {
     private fun fit(width: Float = 400f, height: Float = 890f, density: Float = 1f,
-                    insets: OverlaySafeInsets = OverlaySafeInsets(), count: Int = 7) =
+                    insets: OverlaySafeInsets = OverlaySafeInsets(), count: Int = 6) =
         RadialIconGeometry.fit(width, height, density, insets, count)
 
     @Test
     fun baselineMatchesFixedDimensionsForEveryItemCount() {
-        for (count in 1..7) {
+        for (count in 1..6) {
             val metrics = fit(count = count)
             assertEquals(242f, metrics.radius, 0.001f)
             assertEquals(44f, metrics.iconDiameter, 0.001f)
@@ -22,6 +23,12 @@ class RadialIconGeometryTest {
             assertEquals(3.25f, metrics.itemPadding, 0.001f)
             assertEquals(1f, metrics.pixelsPerBaseDp, 0.001f)
         }
+    }
+
+    @Test
+    fun emptyOrMoreThanSixSlotsCannotBuildGeometry() {
+        assertThrows(IllegalArgumentException::class.java) { fit(count = 0) }
+        assertThrows(IllegalArgumentException::class.java) { fit(count = 7) }
     }
 
     @Test
@@ -63,9 +70,9 @@ class RadialIconGeometryTest {
             assertEquals(closer.radius, distance, 0.001f)
         }
         assertTrue(closer.radius < baseline.radius)
-        val overlapLayout = RadialIconGeometry.fit(400f, 890f, 1f, OverlaySafeInsets(), 7, radiusScale = 0.4f)
+        val overlapLayout = RadialIconGeometry.fit(400f, 890f, 1f, OverlaySafeInsets(), 6, radiusScale = 0.4f)
         val overlapGeometry = RadialGeometry.layout(
-            CornerSide.Right, 400f, 890f, overlapLayout.radius, 7,
+            CornerSide.Right, 400f, 890f, overlapLayout.radius, 6,
         )
         overlapGeometry.itemCenters.forEachIndexed { index, center ->
             overlapGeometry.itemCenters.drop(index + 1).forEach { other ->
@@ -91,14 +98,14 @@ class RadialIconGeometryTest {
         assertEquals(242f / 44f, narrow.radius / narrow.iconDiameter, 0.001f)
         assertEquals(0.9f, narrow.selectionEnterRadius / narrow.iconDiameter, 0.001f)
         assertEquals(1.25f, narrow.selectionKeepRadius / narrow.iconDiameter, 0.001f)
-        for (count in 1..7) assertEquals(narrow, fit(insets = insets, count = count))
+        for (count in 1..6) assertEquals(narrow, fit(insets = insets, count = count))
     }
 
     @Test
     fun selectionRingsStayInsideBothSafeCornersAndDoNotOverlap() {
         for ((width, height) in listOf(160f to 300f, 400f to 890f, 890f to 400f, 840f to 1100f)) {
             for (insets in listOf(OverlaySafeInsets(), OverlaySafeInsets(30f, 70f, 90f, 120f))) {
-                for (count in 1..7) {
+                for (count in 1..6) {
                     val metrics = fit(width, height, insets = insets, count = count)
                     val selectedRadius = metrics.iconDiameter / 2f
                     val padding = metrics.itemPadding

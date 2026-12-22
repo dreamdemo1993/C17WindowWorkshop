@@ -2,6 +2,9 @@ package io.github.mangi.flyna.platform.coloros
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** 缓存仅包含符号；绑定 APK 内容与查询规则，不跨 APK 更新复用。调用方在后台执行 I/O。 */
 internal object LauncherSymbolCache {
@@ -30,7 +33,18 @@ internal object LauncherSymbolCache {
                     symbols.interceptOwner, symbols.interceptMethod, symbols.releaseMethod,
                 ).joinToString("\n"),
             )
-            if (!temporary.renameTo(file)) throw IOException("LAUNCHER_CACHE_RENAME_FAILED")
+            try {
+                Files.move(
+                    temporary.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } catch (exception: IOException) {
+                throw IOException("LAUNCHER_CACHE_RENAME_FAILED", exception)
+            }
         } finally {
             if (temporary.exists() && !temporary.delete()) throw IOException("LAUNCHER_CACHE_CLEANUP_FAILED")
         }

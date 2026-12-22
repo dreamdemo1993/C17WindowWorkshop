@@ -8,11 +8,15 @@ import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
+private const val SIDEBAR_VIEW_DATA_HANDLER_CLASS =
+    "com.oplus.smartsidebar.panelview.edgepanel.data.viewdatahandlers.ViewDataHandlerImpl"
+
 /**
  * 侧边栏目录与启动接口的版本适配。
  *
  * 17.9.x（及更早）使用具名 API；17.13.x 起宿主经 R8 重构：getter 被内联成字段、
- * 工具/快捷/应用目录改为静态代理数据源、路由统一为 `PageRoutUtils.f(EntryBean)`。
+ * 工具/快捷/应用目录改为静态代理数据源，启动时按类型分流：工具走宿主工具任务、
+ * 快捷方式走宿主快捷方式任务、应用与分身走 `PageRoutUtils.f(EntryBean)`。
  * 两套实现只按类名（R8 保留类名）与成员签名探测，无需 DexKit，也不依赖 Android SDK 版本。
  */
 internal interface SidebarEntryAccess {
@@ -115,7 +119,7 @@ private class LegacySidebarEntryAccess(loader: ClassLoader) : SidebarEntryAccess
     private val shortcuts = shortcutClass.getMethod("getActiveInstance")
     private val shortcut = shortcutClass.getMethod("getShortcut", String::class.java)
     private val shortcutIcon = shortcut.returnType.getMethod("getIcon")
-    private val handlerClass = loader.loadClass(ColorOsAllAppsContent.HANDLER_CLASS)
+    private val handlerClass = loader.loadClass(SIDEBAR_VIEW_DATA_HANDLER_CLASS)
     private val handler = handlerClass.getField("INSTANCE").get(null)
     private val getMain = handlerClass.getMethod("getMPanelMainView")
     private val getState = getMain.returnType.getMethod("getMState")
@@ -188,7 +192,7 @@ private class LegacySidebarEntryAccess(loader: ClassLoader) : SidebarEntryAccess
  *   `LauncherAppProxy.e.f()` 返回全部应用条目（用于识别分身）。
  * - 字段：`EntryBean` / `ItemBean` 的公开字段保留（a=alias、b=label、c=iconRes、p=pkg、q=activity、
  *   m=type、t=category、A=多开用户、w=隐藏、r=分身标记）。
- * - 启动：静态 `PageRoutUtils.f(EntryBean)` 统一处理工具/快捷方式/应用/分身。
+ * - 启动：工具、快捷方式、应用/分身按宿主点击分发路径分别处理。
  */
 private class ModernSidebarEntryAccess(loader: ClassLoader) : SidebarEntryAccess {
     private val helperClass = loader.loadClass("com.oplus.smartsidebar.panelview.edgepanel.data.entrybeans.EntryBeanHelper")
@@ -196,7 +200,7 @@ private class ModernSidebarEntryAccess(loader: ClassLoader) : SidebarEntryAccess
     private val shortcutClass = loader.loadClass("com.oplus.smartsidebar.panelview.edgepanel.data.entrybeans.models.shortcuts.Shortcut")
     private val shortcutHelperClass = loader.loadClass("com.oplus.smartsidebar.panelview.edgepanel.data.entrybeans.ShortcutEntryHelper")
     private val routeClass = loader.loadClass("com.oplus.smartsidebar.panelview.edgepanel.utils.PageRoutUtils")
-    private val viewHandlerClass = loader.loadClass(ColorOsAllAppsContent.HANDLER_CLASS)
+    private val viewHandlerClass = loader.loadClass(SIDEBAR_VIEW_DATA_HANDLER_CLASS)
     private val platformUtilsClass = loader.loadClass("com.oplus.smartsidebar.utils.AppPlatformUtils")
     private val launcherProxyClass = loader.loadClass("com.oplus.smartsidebar.panelview.edgepanel.data.entrybeans.proxies.LauncherAppProxy")
 

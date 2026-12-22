@@ -1,23 +1,27 @@
 package io.github.mangi.flyna.data
 
-import io.github.mangi.flyna.config.ModulePreferences
-import io.github.mangi.flyna.config.ModuleSettingsSnapshot
 import io.github.mangi.flyna.config.OutsideTapCloseMode
 import io.github.mangi.flyna.config.PinnedTarget
+import io.github.mangi.flyna.config.PinnedTargetCodec
 import io.github.mangi.flyna.config.TriggerShape
+import io.github.mangi.flyna.config.ModuleSettingsSnapshot
 import io.github.mangi.flyna.ui.theme.ThemeAccentColor
 import io.github.mangi.flyna.ui.theme.ThemeColorMode
 import io.github.mangi.flyna.ui.theme.ThemeConfig
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
 class SettingsBackupCodecTest {
     @Test
-    fun roundTripPreservesAppearanceAndModuleSettings() {
+    fun exportContainsAppearanceAndModuleSettings() {
         val theme = ThemeConfig(
             colorMode = ThemeColorMode.Dark,
             useMonet = true,
@@ -25,6 +29,10 @@ class SettingsBackupCodecTest {
             accentColor = ThemeAccentColor.Purple,
             pureBlack = true,
             blurEnabled = false,
+        )
+        val pinnedTargets = listOf(
+            PinnedTarget.App("com.example.one", "com.example.one.MainActivity"),
+            PinnedTarget.Sidebar(PinnedTarget.Kind.Tool, "screenshot", 0),
         )
         val settings = ModuleSettingsSnapshot(
             enabled = true,
@@ -34,78 +42,70 @@ class SettingsBackupCodecTest {
             triggerShape = TriggerShape.Triangle,
             triggerHorizontalDp = 140,
             triggerVerticalDp = 60,
-            panelScalePercent = 65,
             radialRadiusPercent = 55,
             pinsSaved = true,
-            pinnedTargets = listOf(
-                PinnedTarget.App("com.example.one", "com.example.one.MainActivity"),
-                PinnedTarget.Sidebar(PinnedTarget.Kind.Tool, "screenshot", 0),
-            ),
+            pinnedTargets = pinnedTargets,
             outsideTapCloseMode = OutsideTapCloseMode.DoubleTap,
             handleSwipeUpToMiniEnabled = false,
             pauseInLandscape = true,
             pauseInGameMode = false,
         )
 
-        val encoded = SettingsBackupCodec.encode(theme, settings)
-        val decoded = requireNotNull(SettingsBackupCodec.decode(encoded))
+        val payload = Json.parseToJsonElement(SettingsBackupCodec.encode(theme, settings)).jsonObject
+        assertEquals(1, payload.getValue("version").jsonPrimitive.int)
 
-        assertEquals(theme, decoded.themeConfig)
-        assertEquals(settings, decoded.moduleSettings)
+        val appearance = payload.getValue("appearance").jsonObject
+        assertEquals("dark", appearance.getValue("colorMode").jsonPrimitive.content)
+        assertTrue(appearance.getValue("useMonet").jsonPrimitive.boolean)
+        assertEquals(ThemePaletteStyle.Vibrant.name, appearance.getValue("paletteStyle").jsonPrimitive.content)
+        assertEquals(ThemeAccentColor.Purple.storageValue, appearance.getValue("accentColor").jsonPrimitive.content)
+        assertTrue(appearance.getValue("pureBlack").jsonPrimitive.boolean)
+        assertFalse(appearance.getValue("blurEnabled").jsonPrimitive.boolean)
+
+        val module = payload.getValue("module").jsonObject
+        assertTrue(module.getValue("enabled").jsonPrimitive.boolean)
+        assertFalse(module.getValue("leftCornerEnabled").jsonPrimitive.boolean)
+        assertTrue(module.getValue("rightCornerEnabled").jsonPrimitive.boolean)
+        assertEquals(120, module.getValue("cornerTriggerRangeDp").jsonPrimitive.int)
+        assertEquals(TriggerShape.Triangle.storedValue, module.getValue("triggerShape").jsonPrimitive.int)
+        assertEquals(140, module.getValue("triggerHorizontalDp").jsonPrimitive.int)
+        assertEquals(60, module.getValue("triggerVerticalDp").jsonPrimitive.int)
+        assertEquals(55, module.getValue("radialRadiusPercent").jsonPrimitive.int)
+        assertTrue(module.getValue("pinsSaved").jsonPrimitive.boolean)
+        assertEquals(
+            pinnedTargets,
+            PinnedTargetCodec.decodeList(module.getValue("pinnedTargets").jsonPrimitive.content),
+        )
+        assertEquals(OutsideTapCloseMode.DoubleTap.storedValue, module.getValue("outsideTapCloseMode").jsonPrimitive.int)
+        assertFalse(module.getValue("handleSwipeUpToMiniEnabled").jsonPrimitive.boolean)
+        assertTrue(module.getValue("pauseInLandscape").jsonPrimitive.boolean)
+        assertFalse(module.getValue("pauseInGameMode").jsonPrimitive.boolean)
     }
 
     @Test
-    fun decodeCoercesOutOfRangeValuesAndRepairsDisabledCorners() {
-        val raw = """
-            {
-              "version": 1,
-              "appearance": {
-                "colorMode": "unknown_mode",
-                "useMonet": true,
-                "paletteStyle": "Unsupported",
-                "accentColor": "missing"
-              },
-              "module": {
-                "enabled": true,
-                "leftCornerEnabled": false,
-                "rightCornerEnabled": false,
-                "cornerTriggerRangeDp": 999,
-                "triggerShape": 99,
-                "triggerHorizontalDp": 999,
-                "triggerVerticalDp": 1,
-                "panelScalePercent": 5,
-                "pinsSaved": false,
-                "pinnedTargets": "",
-                "outsideTapCloseMode": 42
-              }
-            }
-        """.trimIndent()
-
-        val decoded = requireNotNull(SettingsBackupCodec.decode(raw))
-        assertEquals(ThemeColorMode.System, decoded.themeConfig.colorMode)
-        assertEquals(ThemePaletteStyle.TonalSpot, decoded.themeConfig.paletteStyle)
-        assertEquals(ThemeAccentColor.Default, decoded.themeConfig.accentColor)
-
-        val module = assertNotNullAndReturn(decoded.moduleSettings)
-        assertTrue(module.leftCornerEnabled)
-        assertTrue(module.rightCornerEnabled)
-        assertEquals(ModulePreferences.MAX_CORNER_TRIGGER_RANGE_DP, module.cornerTriggerRangeDp)
-        assertEquals(TriggerShape.Sector, module.triggerShape)
-        assertEquals(ModulePreferences.MAX_TRIGGER_EXTENT_DP, module.triggerHorizontalDp)
-        assertEquals(ModulePreferences.MIN_TRIGGER_EXTENT_DP, module.triggerVerticalDp)
-        assertEquals(ModulePreferences.MIN_PANEL_SCALE_PERCENT, module.panelScalePercent)
-        assertEquals(OutsideTapCloseMode.Disabled, module.outsideTapCloseMode)
+    fun exportWithoutFrameworkConnectionOnlyContainsAppearance() {
+        val payload = Json.parseToJsonElement(
+            SettingsBackupCodec.encode(ThemeConfig(), moduleSettings = null),
+        ).jsonObject
+        assertTrue(payload.getValue("module").toString() == "null")
     }
 
     @Test
-    fun decodeRejectsMalformedOrFutureVersion() {
-        assertNull(SettingsBackupCodec.decode(""))
-        assertNull(SettingsBackupCodec.decode("{not-json"))
-        assertNull(SettingsBackupCodec.decode("""{"version": 99}"""))
-    }
+    fun exportExcludesCustomIconsAndRetiredPanelSettings() {
+        val encodedIcon = "aWNvbi1kYXRh"
+        val settings = ModuleSettingsSnapshot(
+            pinsSaved = true,
+            pinnedTargets = listOf(PinnedTarget.App("com.example.one", "com.example.one.Main")),
+            toolIconOverrides = mapOf("screenshot" to encodedIcon),
+        )
+        val raw = SettingsBackupCodec.encode(ThemeConfig(), settings)
+        val module = Json.parseToJsonElement(raw).jsonObject.getValue("module").jsonObject
 
-    private fun <T> assertNotNullAndReturn(value: T?): T {
-        assertNotNull(value)
-        return value!!
+        assertFalse(raw.contains(encodedIcon))
+        assertFalse(module.containsKey("toolIconOverrides"))
+        assertFalse(module.containsKey("panelScalePercent"))
+        assertFalse(module.containsKey("radialMoreSlotHidden"))
+        assertFalse(module.containsKey("cornerArcLengthDp"))
+        assertFalse(module.containsKey("cornerArcWidthDp"))
     }
 }

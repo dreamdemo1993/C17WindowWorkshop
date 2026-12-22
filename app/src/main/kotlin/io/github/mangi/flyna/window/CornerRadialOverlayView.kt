@@ -2,40 +2,21 @@ package io.github.mangi.flyna.window
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.app.ActivityManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
-import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
-import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Choreographer
-import android.view.Gravity
 import android.view.HapticFeedbackConstants
-import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.RoundedCorner
 import android.view.View
-import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
-import android.widget.BaseAdapter
 import android.widget.FrameLayout
-import android.widget.GridView
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import io.github.mangi.flyna.config.ModulePreferences
 import io.github.mangi.flyna.config.PinnedTarget
 import io.github.mangi.flyna.gesture.CornerSide
@@ -47,7 +28,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** 纯原生角落扇形浮窗；常规手势与扇形动画不加载 Compose/Miuix，回退面板仅在降级时懒创建。 */
+/** 纯原生角落扇形浮窗；只绘制当前可用的固定项。 */
 @SuppressLint("ViewConstructor")
 internal class CornerRadialOverlayView(
     context: Context,
@@ -55,8 +36,6 @@ internal class CornerRadialOverlayView(
 ) : FrameLayout(context) {
     interface Listener {
         fun onEntryCommitted(entry: RadialEntry, side: CornerSide)
-
-        fun onMorePanelRequested()
 
         fun onDismissRequested()
 
@@ -66,31 +45,20 @@ internal class CornerRadialOverlayView(
     private enum class ExitMode { None, CancelDismiss, CommitFade }
 
     private val radialCanvas = RadialCanvasView(context)
-    private var morePanelView: MoreAppsPanelView? = null
     private var colors = RadialOverlayColors.resolve(resources.configuration)
-    private var metrics: AdaptiveOverlayMetrics? = null
+    private var metrics: RadialVisualMetrics? = null
     private var layout = EMPTY_LAYOUT
-    private var handoffLayout = EMPTY_LAYOUT
-    private var handoffMetrics: RadialVisualMetrics? = null
     private var appliedWindowInsets: WindowInsets? = null
     private var catalog = AppCatalogSnapshot()
     private var side = CornerSide.Right
     private var latestX = 0f
     private var latestY = 0f
-    /** 是否隐藏扇形尾端的「更多」（三个点）按钮；由协调器在 begin 前按设置赋值。 */
-    var moreSlotHidden: Boolean = false
-    /** 「全部」面板缩放百分比；由协调器在 begin 前按设置赋值。 */
-    var panelScalePercent: Int = 100
     /** 扇形菜单图标距角落百分比；由协调器在 begin 前按设置赋值。 */
     var radialRadiusPercent: Int = 100
 
     private var selectedIndex: Int? = null
 
     private var animationsEnabled = ValueAnimator.areAnimatorsEnabled()
-    private var panelMode = false
-    private var backdropOnly = false
-    private var backdropAlpha = 1f
-    private var backdropAnimator: ValueAnimator? = null
     private var exitMode = ExitMode.None
     private var pendingCommitEntry: RadialEntry? = null
     private var dismissing = false
@@ -101,10 +69,6 @@ internal class CornerRadialOverlayView(
     private var entryProgress = 0f
     private var entryStartUptime = 0L
     private var handoffEntryProgress = 0f
-    private var handoffProgress = 0f
-    private var handoffStartUptime = 0L
-    private var panelProgress = 0f
-    private var panelStartUptime = 0L
     private var exitProgress = 0f
     private var exitStartUptime = 0L
     private var itemRingValues = FloatArray(0)
@@ -130,6 +94,7 @@ internal class CornerRadialOverlayView(
         y: Float,
     ) {
         check(!isAttachedToWindow) { "Overlay must be initialized before it is attached" }
+        require(catalog.radialApps.isNotEmpty()) { "Overlay requires at least one available entry" }
         this.side = side
         this.catalog = catalog
         colors = RadialOverlayColors.resolve(resources.configuration)
@@ -137,9 +102,6 @@ internal class CornerRadialOverlayView(
         latestX = x
         latestY = y
         selectedIndex = null
-        panelMode = false
-        backdropOnly = false
-        backdropAlpha = 1f
         exitMode = ExitMode.None
         pendingCommitEntry = null
         dismissing = false
@@ -147,12 +109,8 @@ internal class CornerRadialOverlayView(
         entryProgress = if (animationsEnabled) 0f else 1f
         entryStartUptime = 0L
         handoffEntryProgress = 0f
-        handoffProgress = 0f
-        handoffLayout = EMPTY_LAYOUT
-        handoffMetrics = null
-        panelProgress = 0f
         exitProgress = 0f
-        resetSelectionRings(catalog.radialApps.size + moreSlotCount())
+        resetSelectionRings(catalog.radialApps.size)
 
         // 挂载前先同步当前窗口尺寸与 Insets，避免首帧与 Insets 到达后圆心位置跳变。
         val windowMetrics = context.getSystemService(WindowManager::class.java)?.currentWindowMetrics
@@ -177,48 +135,33 @@ internal class CornerRadialOverlayView(
     }
 
     fun updateRadialAppearance(next: AppCatalogSnapshot) {
-        if (disposed || dismissing || panelMode) return
+        if (disposed || dismissing) return
         // 只替换同一批应用的图像，不在滑选途中交换目标或重置入场动画。
         if (catalog.radialApps.map { it.target } != next.radialApps.map { it.target }) return
         catalog = next
         radialCanvas.invalidate()
     }
 
-    fun updatePanelApps(next: AppCatalogSnapshot) {
-        if (disposed) return
-        catalog = next
-        morePanelView?.setItems(next.panelApps)
-    }
-
     fun updateGesture(x: Float, y: Float): Int? {
         latestX = x
         latestY = y
-        if (panelMode || dismissing) return selectedIndex
+        if (dismissing) return selectedIndex
         removeCallbacks(timeout)
         postDelayed(timeout, GESTURE_TIMEOUT_MS)
         updateGestureFromLatestPoint()
         return selectedIndex
     }
 
-    /**
-     * 「更多」槽位占用一个扇形槽；隐藏后应用直接按 itemCount 均布 84°。
-     * 若没有任何应用可显示，保留「更多」作为唯一入口，避免整个扇形为空。
-     */
-    private fun moreSlotCount(): Int = if (moreSlotHidden && catalog.radialApps.isNotEmpty()) 0 else 1
-
     fun finishGesture() {
-        val selection = selectedIndex
-        when {
-            selection == null -> dismissAnimated()
-            selection < catalog.radialApps.size -> {
-                val entry = catalog.radialApps[selection]
-                if (entry.target is PinnedTarget.App) {
-                    commitImmediateAndFade(entry)
-                } else {
-                    dismissAnimated(entry)
-                }
-            }
-            else -> showMorePanel()
+        val entry = selectedIndex?.let(catalog.radialApps::getOrNull)
+        if (entry == null) {
+            dismissAnimated()
+            return
+        }
+        if (entry.target is PinnedTarget.App) {
+            commitImmediateAndFade(entry)
+        } else {
+            dismissAnimated(entry)
         }
     }
 
@@ -228,114 +171,18 @@ internal class CornerRadialOverlayView(
 
     fun dismissAnimated() = dismissAnimated(pendingCommit = null)
 
-    fun currentPanelMetrics(): PanelVisualMetrics? = metrics?.panel
-
-    fun showBuiltInMorePanel() {
-        if (disposed || !isAttachedToWindow) return
-        // 兜底面板展示前按当前缩放设置重算一次，避免沿用旧几何。
-        updateLayout()
-        backdropOnly = false
-        panelMode = true
-        val panelMetrics = metrics?.panel
-        if (panelMetrics != null && morePanelView == null) {
-            val panel = MoreAppsPanelView(
-                context = context,
-                metrics = panelMetrics,
-                colors = colors,
-                anchorOnLeft = side == CornerSide.Left,
-                onEntryClick = { entry ->
-                    if (!disposed && !dismissNotified) {
-                        dismissNotified = true
-                        removeCallbacks(timeout)
-                        listener.onEntryCommitted(entry, side)
-                        if (entry.target is PinnedTarget.App) {
-                            listener.onDismissRequested()
-                        }
-                    }
-                },
-                onTouchActivity = ::resetPanelTimeout,
-            )
-            panel.setItems(catalog.panelApps)
-            morePanelView = panel
-            addView(panel)
-        } else {
-            morePanelView?.setItems(catalog.panelApps)
-        }
-        handoffProgress = if (animationsEnabled) 0f else 1f
-        panelProgress = if (animationsEnabled) 0f else 1f
-        val now = SystemClock.uptimeMillis()
-        handoffStartUptime = now
-        panelStartUptime = now
-        morePanelView?.updateAnimation(panelProgress, if (animationsEnabled) 0f else 1f)
-        if (animationsEnabled) scheduleFrameLoop() else radialCanvas.invalidate()
-        removeCallbacks(timeout)
-        postDelayed(timeout, PANEL_TIMEOUT_MS)
-        requestFocus()
-    }
-
-    fun retainBackdropForPanel() {
-        backdropAlpha = 1f
-        backdropOnly = true
-        stopFrameLoop()
-        radialCanvas.invalidate()
-    }
-
-    fun beginBackdropExit() {
-        if (disposed || !backdropOnly) return
-        backdropAnimator?.cancel()
-        if (!ValueAnimator.areAnimatorsEnabled()) {
-            backdropAlpha = 0f
-            radialCanvas.invalidate()
-            return
-        }
-        backdropAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 500L
-            addUpdateListener {
-                val alpha = AllAppsPanelMotion.exit(it.currentPlayTime / 1000f).alpha
-                backdropAlpha = alpha
-                radialCanvas.invalidate()
-                if (alpha <= AllAppsPanelMotion.EXIT_ALPHA_THRESHOLD) {
-                    backdropAlpha = 0f
-                    radialCanvas.invalidate()
-                    cancel()
-                }
-            }
-            start()
-        }
-    }
-
-    fun hideBackdropAfterFrame(onHidden: () -> Unit) {
-        backdropAnimator?.cancel()
-        backdropAnimator = null
-        if (disposed || !isAttachedToWindow) {
-            onHidden()
-            return
-        }
-        // 必须等透明帧提交后才让截图等工具执行，不能只确认状态变量已经更新。
-        if (isHardwareAccelerated) {
-            viewTreeObserver.registerFrameCommitCallback { post { onHidden() } }
-        } else {
-            postOnAnimation { postOnAnimation { onHidden() } }
-        }
-        backdropAlpha = 0f
-        radialCanvas.invalidate()
-    }
-
     fun disposeOverlay(): Throwable? {
         if (disposed) return null
         disposed = true
         stopFrameLoop()
-        backdropAnimator?.cancel()
-        backdropAnimator = null
         removeCallbacks(timeout)
         removeCallbacks(dismissFallback)
-        morePanelView = null
         return null
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!disposed && !panelMode && exitMode == ExitMode.None && !backdropOnly) {
+        if (!disposed && exitMode == ExitMode.None) {
             if (animationsEnabled) {
                 entryProgress = 0f
                 entryStartUptime = 0L
@@ -369,7 +216,6 @@ internal class CornerRadialOverlayView(
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         colors = RadialOverlayColors.resolve(newConfig)
-        morePanelView?.updateColors(colors)
         updateLayout()
     }
 
@@ -378,36 +224,6 @@ internal class CornerRadialOverlayView(
         val result = super.onApplyWindowInsets(insets)
         updateLayout()
         return result
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (panelMode && event.actionMasked == MotionEvent.ACTION_DOWN) {
-            val panel = morePanelView
-            if (panel == null ||
-                event.x < panel.left || event.x > panel.right ||
-                event.y < panel.top || event.y > panel.bottom
-            ) {
-                requestDismiss()
-                return true
-            }
-        }
-        return super.onTouchEvent(event)
-    }
-
-    override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
-        if (handleBack(event)) return true
-        return super.dispatchKeyEventPreIme(event)
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (handleBack(event)) return true
-        return super.dispatchKeyEvent(event)
-    }
-
-    private fun handleBack(event: KeyEvent): Boolean {
-        if (!panelMode || event.keyCode != KeyEvent.KEYCODE_BACK) return false
-        if (event.action == KeyEvent.ACTION_UP) requestDismiss()
-        return true
     }
 
     private fun resetSelectionRings(count: Int) {
@@ -432,23 +248,18 @@ internal class CornerRadialOverlayView(
         safeInsets: OverlaySafeInsets,
     ) {
         if (requestedWidth <= 0 || requestedHeight <= 0 || disposed) return
+        if (catalog.radialApps.isEmpty()) return
         val radialInsets = currentRadialInsets()
         val safeWidth = (requestedWidth - radialInsets.left - radialInsets.right).coerceAtLeast(1f)
         val safeHeight = (requestedHeight - radialInsets.top - radialInsets.bottom).coerceAtLeast(1f)
         val nextMetrics =
-            AdaptiveOverlayGeometry.calculate(
+            RadialIconGeometry.fit(
                 width = requestedWidth.toFloat(),
                 height = requestedHeight.toFloat(),
-                safeInsets = safeInsets,
-                systemIconSize = systemIconSize(),
                 density = resources.displayMetrics.density,
-                radialItemCount = catalog.radialApps.size + moreSlotCount(),
-                radialInsets = radialInsets,
-                fontScale = resources.configuration.fontScale,
-                panelItemCount = catalog.panelAppCount,
-                anchorOnLeft = side == CornerSide.Left,
-                panelScale = ModulePreferences.coercePanelScalePercent(panelScalePercent) / 100f,
-                radialRadiusScale = ModulePreferences.coerceRadialRadiusPercent(radialRadiusPercent) / 100f,
+                safeInsets = radialInsets,
+                itemCount = catalog.radialApps.size,
+                radiusScale = ModulePreferences.coerceRadialRadiusPercent(radialRadiusPercent) / 100f,
             )
         metrics = nextMetrics
         layout =
@@ -458,10 +269,10 @@ internal class CornerRadialOverlayView(
                 height = safeHeight,
                 offsetX = radialInsets.left,
                 offsetY = radialInsets.top,
-                radius = nextMetrics.radial.radius,
-                itemCount = catalog.radialApps.size + moreSlotCount(),
+                radius = nextMetrics.radius,
+                itemCount = catalog.radialApps.size,
             )
-        if (!panelMode && !dismissing) updateGestureFromLatestPoint()
+        if (!dismissing) updateGestureFromLatestPoint()
         radialCanvas.invalidate()
     }
 
@@ -474,8 +285,8 @@ internal class CornerRadialOverlayView(
                 x = latestX,
                 y = latestY,
                 previous = selectedIndex,
-                enterRadius = currentMetrics.radial.selectionEnterRadius,
-                keepRadius = currentMetrics.radial.selectionKeepRadius,
+                enterRadius = currentMetrics.selectionEnterRadius,
+                keepRadius = currentMetrics.selectionKeepRadius,
             )
         if (next == selectedIndex) return
         selectedIndex = next
@@ -497,16 +308,6 @@ internal class CornerRadialOverlayView(
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             lastTickUptime = now
         }
-    }
-
-    private fun showMorePanel() {
-        if (dismissing || panelMode) return
-        selectedIndex = null
-        handoffEntryProgress = entryProgress
-        handoffLayout = layout
-        handoffMetrics = metrics?.radial
-        removeCallbacks(timeout)
-        listener.onMorePanelRequested()
     }
 
     private fun commitImmediateAndFade(entry: RadialEntry) {
@@ -570,12 +371,6 @@ internal class CornerRadialOverlayView(
         }
     }
 
-    private fun resetPanelTimeout() {
-        if (!panelMode || disposed) return
-        removeCallbacks(timeout)
-        postDelayed(timeout, PANEL_TIMEOUT_MS)
-    }
-
     private fun requestDismiss() {
         if (dismissNotified || disposed) {
             if (!disposed && exitMode == ExitMode.CommitFade) {
@@ -604,12 +399,12 @@ internal class CornerRadialOverlayView(
 
     private fun onAnimationFrame(frameTimeNanos: Long) {
         frameLoopScheduled = false
-        if (disposed || backdropOnly) return
+        if (disposed) return
         val now = frameTimeNanos / 1_000_000L
         val scale = ValueAnimator.getDurationScale().coerceAtLeast(0.01f)
         var keepRunning = false
 
-        if (!panelMode && exitMode == ExitMode.None && entryProgress < 1f) {
+        if (exitMode == ExitMode.None && entryProgress < 1f) {
             if (entryStartUptime == 0L) entryStartUptime = now
             val duration = RadialEntryMotion.DURATION_MILLIS * scale
             entryProgress = ((now - entryStartUptime) / duration).coerceIn(0f, 1f)
@@ -627,23 +422,6 @@ internal class CornerRadialOverlayView(
                 val eased = RadialEntryMotion.selectionProgress(fraction)
                 itemRingValues[i] = itemRingStarts[i] + (target - itemRingStarts[i]) * eased
                 if (fraction < 1f) keepRunning = true else itemRingValues[i] = target
-            }
-        }
-
-        if (panelMode) {
-            val handoffDuration = RadialHandoffMotion.DURATION_MILLIS * scale
-            if (handoffProgress < 1f) {
-                handoffProgress = ((now - handoffStartUptime) / handoffDuration).coerceIn(0f, 1f)
-                if (handoffProgress < 1f) keepRunning = true
-            }
-            val panelDuration = PANEL_REVEAL_MILLIS * scale
-            if (panelProgress < 1f) {
-                val raw = ((now - panelStartUptime) / panelDuration).coerceIn(0f, 1f)
-                panelProgress = PANEL_DECELERATE.getInterpolation(raw)
-                val contentRaw = ((now - panelStartUptime - PANEL_CONTENT_DELAY_MILLIS * scale) /
-                    (PANEL_CONTENT_FADE_MILLIS * scale)).coerceIn(0f, 1f)
-                morePanelView?.updateAnimation(panelProgress, contentRaw)
-                if (raw < 1f || contentRaw < 1f) keepRunning = true
             }
         }
 
@@ -716,17 +494,6 @@ internal class CornerRadialOverlayView(
         )
     }
 
-    private fun systemIconSize(): Float =
-        try {
-            context
-                .getSystemService(ActivityManager::class.java)
-                ?.launcherLargeIconSize
-                ?.toFloat()
-                ?: 0f
-        } catch (_: RuntimeException) {
-            0f
-        }
-
     private inner class RadialCanvasView(context: Context) : View(context) {
         private val scrimPaint = Paint().apply { color = Color.BLACK }
         private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -740,15 +507,9 @@ internal class CornerRadialOverlayView(
             color = Color.WHITE
             style = Paint.Style.STROKE
         }
-        private val moreShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val morePlatePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val moreRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-        private val moreDotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         private val circlePath = Path()
         private val dstRect = RectF()
-        private var cachedMoreDiameter = -1f
-        private var cachedMoreDark = false
 
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -756,39 +517,19 @@ internal class CornerRadialOverlayView(
 
         override fun onDraw(canvas: Canvas) {
             if (disposed) return
-            if (backdropOnly) {
-                scrimPaint.alpha = (OverlayBackdrop.MAX_ALPHA * backdropAlpha * 255f).roundToInt().coerceIn(0, 255)
-                if (scrimPaint.alpha > 0) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrimPaint)
-                return
-            }
-
-            val currentMetrics =
-                if (panelMode) handoffMetrics ?: metrics?.radial else metrics?.radial
-            currentMetrics ?: return
-            val currentLayout = if (panelMode) handoffLayout else layout
-
+            val currentMetrics = metrics ?: return
             val effectiveProgress =
                 when {
                     !animationsEnabled -> 1f
                     exitMode != ExitMode.None -> handoffEntryProgress
-                    panelMode -> handoffEntryProgress
                     else -> entryProgress
                 }
             val entrySample = RadialEntryMotion.sample(effectiveProgress)
             val commitSample = if (exitMode == ExitMode.CommitFade) RadialExitMotion.sample(exitProgress) else null
             val cancelSample = if (exitMode == ExitMode.CancelDismiss) RadialDismissMotion.sample(exitProgress) else null
-            val handoffVisuals =
-                if (panelMode) {
-                    RadialHandoffMotion.sample(
-                        frozenRevealProgress = entrySample.contentAlpha,
-                        handoffProgress = if (animationsEnabled) handoffProgress else 1f,
-                        panelProgress = if (animationsEnabled) panelProgress else 1f,
-                    )
-                } else null
 
             val scrimFraction =
                 when {
-                    handoffVisuals != null -> handoffVisuals.scrimProgress
                     commitSample != null -> entrySample.contentAlpha * commitSample.scrimAlpha
                     cancelSample != null -> entrySample.contentAlpha * cancelSample.contentAlpha
                     else -> entrySample.contentAlpha
@@ -799,19 +540,17 @@ internal class CornerRadialOverlayView(
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrimPaint)
             }
 
-            val panelAlpha = handoffVisuals?.contentAlpha ?: (commitSample?.contentAlpha ?: 1f)
-            val contentScale = handoffVisuals?.contentScale ?: (commitSample?.contentScale ?: 1f)
-            if (panelAlpha <= 0f) return
-
+            val fadeAlpha = commitSample?.contentAlpha ?: 1f
+            val fadeScale = commitSample?.contentScale ?: 1f
             drawRadialItems(
                 canvas = canvas,
                 visualMetrics = currentMetrics,
-                radialLayout = currentLayout,
+                radialLayout = layout,
                 entryProgress = effectiveProgress,
                 cancelSample = cancelSample,
                 dismissalBlend = if (cancelSample != null) exitProgress.coerceIn(0f, 1f) else 0f,
-                panelAlpha = panelAlpha,
-                contentScale = contentScale,
+                fadeAlpha = fadeAlpha,
+                fadeScale = fadeScale,
             )
         }
 
@@ -822,14 +561,14 @@ internal class CornerRadialOverlayView(
             entryProgress: Float,
             cancelSample: RadialDismissVisuals?,
             dismissalBlend: Float,
-            panelAlpha: Float,
-            contentScale: Float,
+            fadeAlpha: Float,
+            fadeScale: Float,
         ) {
-            val itemCount = radialLayout.itemCenters.size
-            if (itemCount <= 0) return
+            val radialApps = catalog.radialApps
+            if (radialApps.isEmpty()) return
+            val itemCount = minOf(radialLayout.itemCenters.size, radialApps.size)
             val direction = if (radialLayout.side == CornerSide.Left) 1f else -1f
             val overshootScale = direction * RadialEntryMotion.HORIZONTAL_OVERSHOOT_DP * visualMetrics.pixelsPerBaseDp
-            val radialApps = catalog.radialApps
 
             for (index in 0 until itemCount) {
                 val destination = radialLayout.itemCenters[index]
@@ -856,7 +595,7 @@ internal class CornerRadialOverlayView(
                             angularOffsetDegrees = itemEntry.angularOffsetDegrees * (1f - dismissalBlend),
                         )
                     }
-                val itemAlpha = (motion.contentAlpha * panelAlpha).coerceIn(0f, 1f)
+                val itemAlpha = (motion.contentAlpha * fadeAlpha).coerceIn(0f, 1f)
                 if (itemAlpha <= 0f) continue
 
                 val rawDx = destination.x - radialLayout.origin.x
@@ -869,7 +608,7 @@ internal class CornerRadialOverlayView(
                 val overshoot = overshootScale * motion.horizontalOvershoot
                 val centerX = radialLayout.origin.x + rotatedDx * motion.radialProgress + overshoot
                 val centerY = radialLayout.origin.y + rotatedDy * motion.radialProgress
-                val scale = motion.iconScale * contentScale
+                val scale = motion.iconScale * fadeScale
                 val diameter = visualMetrics.iconDiameter * scale
                 if (diameter <= 0f) continue
 
@@ -877,19 +616,14 @@ internal class CornerRadialOverlayView(
                 canvas.save()
                 canvas.rotate(-direction * motion.rotationDegrees, centerX, centerY)
 
-                if (index < radialApps.size) {
-                    val entry = radialApps[index]
-                    drawCircularIcon(canvas, entry.icon, centerX, centerY, diameter, itemAlpha)
-                    drawIconFinish(canvas, centerX, centerY, diameter, itemAlpha)
-                    drawSelectionRing(canvas, centerX, centerY, diameter, scale, visualMetrics.itemPadding, ringProgress, itemAlpha)
-                    entry.badge?.let { badge ->
-                        val offsetFraction =
-                            if (radialLayout.side == CornerSide.Left) entry.badgeLeftOffsetFraction else 0f
-                        drawBadge(canvas, badge, centerX, centerY, diameter, itemAlpha, offsetFraction)
-                    }
-                } else {
-                    drawMoreItem(canvas, centerX, centerY, visualMetrics.iconDiameter, scale, itemAlpha)
-                    drawSelectionRing(canvas, centerX, centerY, diameter, scale, visualMetrics.itemPadding, ringProgress, itemAlpha)
+                val entry = radialApps[index]
+                drawCircularIcon(canvas, entry.icon, centerX, centerY, diameter, itemAlpha)
+                drawIconFinish(canvas, centerX, centerY, diameter, itemAlpha)
+                drawSelectionRing(canvas, centerX, centerY, diameter, scale, visualMetrics.itemPadding, ringProgress, itemAlpha)
+                entry.badge?.let { badge ->
+                    val offsetFraction =
+                        if (radialLayout.side == CornerSide.Left) entry.badgeLeftOffsetFraction else 0f
+                    drawBadge(canvas, badge, centerX, centerY, diameter, itemAlpha, offsetFraction)
                 }
 
                 canvas.restore()
@@ -977,232 +711,6 @@ internal class CornerRadialOverlayView(
             bitmapPaint.alpha = (alpha * 255f).roundToInt().coerceIn(0, 255)
             canvas.drawBitmap(badge, null, dstRect, bitmapPaint)
         }
-
-        private fun ensureMoreShaders(baseDiameter: Float) {
-            if (cachedMoreDiameter == baseDiameter && cachedMoreDark == colors.isDark) return
-            cachedMoreDiameter = baseDiameter
-            cachedMoreDark = colors.isDark
-            val radius = baseDiameter / 2f
-            if (radius <= 0f) return
-
-            val shadowCenterY = baseDiameter * colors.moreShadowOffsetFraction
-            val shadowRadius = radius + baseDiameter * colors.moreShadowSpreadFraction
-            val transparentShadow = colors.moreShadow and 0x00FFFFFF
-            moreShadowPaint.shader = RadialGradient(
-                0f,
-                shadowCenterY,
-                shadowRadius,
-                intArrayOf(colors.moreShadow, colors.moreShadow, transparentShadow),
-                floatArrayOf(0f, (radius / shadowRadius).coerceIn(0f, 1f), 1f),
-                Shader.TileMode.CLAMP,
-            )
-            morePlatePaint.shader = LinearGradient(
-                0f,
-                -radius,
-                0f,
-                radius,
-                colors.morePlateTop,
-                colors.morePlateBottom,
-                Shader.TileMode.CLAMP,
-            )
-            val rimWidth = baseDiameter * MORE_RIM_WIDTH_FRACTION
-            val transparentRim = colors.moreRim and 0x00FFFFFF
-            moreRimPaint.strokeWidth = rimWidth
-            moreRimPaint.shader = LinearGradient(
-                0f,
-                -radius,
-                0f,
-                radius,
-                intArrayOf(colors.moreRim, transparentRim, colors.moreRim),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-            moreDotPaint.color = colors.moreDot
-        }
-
-        private fun drawMoreItem(
-            canvas: Canvas,
-            centerX: Float,
-            centerY: Float,
-            baseDiameter: Float,
-            scale: Float,
-            alpha: Float,
-        ) {
-            val radius = baseDiameter / 2f
-            if (radius <= 0f || scale <= 0f) return
-            ensureMoreShaders(baseDiameter)
-            val alphaInt = (alpha * 255f).roundToInt().coerceIn(0, 255)
-            if (alphaInt <= 0) return
-
-            canvas.save()
-            canvas.translate(centerX, centerY)
-            canvas.scale(scale, scale)
-
-            val shadowCenterY = baseDiameter * colors.moreShadowOffsetFraction
-            val shadowRadius = radius + baseDiameter * colors.moreShadowSpreadFraction
-            moreShadowPaint.alpha = alphaInt
-            canvas.drawCircle(0f, shadowCenterY, shadowRadius, moreShadowPaint)
-
-            morePlatePaint.alpha = alphaInt
-            canvas.drawCircle(0f, 0f, radius, morePlatePaint)
-
-            val rimWidth = baseDiameter * MORE_RIM_WIDTH_FRACTION
-            moreRimPaint.alpha = alphaInt
-            canvas.drawCircle(0f, 0f, radius - rimWidth / 2f, moreRimPaint)
-
-            moreDotPaint.alpha = alphaInt
-            val dotRadius = baseDiameter * MORE_DOT_RADIUS_FRACTION
-            val dotSpacing = baseDiameter * MORE_DOT_SPACING_FRACTION
-            for (offset in -1..1) {
-                canvas.drawCircle(offset * dotSpacing, 0f, dotRadius, moreDotPaint)
-            }
-
-            canvas.restore()
-        }
-    }
-
-    /** 仅在原生智能侧边栏不可用时懒创建的轻量原生回退面板。 */
-    private class MoreAppsPanelView(
-        context: Context,
-        private val metrics: PanelVisualMetrics,
-        private var colors: RadialOverlayColors,
-        private val anchorOnLeft: Boolean,
-        private val onEntryClick: (RadialEntry) -> Unit,
-        private val onTouchActivity: () -> Unit,
-    ) : FrameLayout(context) {
-        private val cardDrawable = GradientDrawable().apply {
-            cornerRadius = metrics.cornerRadius
-            setColor(this@MoreAppsPanelView.colors.panelSurface)
-        }
-        private val clipPath = Path()
-        private val clipRect = RectF()
-        private var revealProgress = 0f
-        private var items: List<RadialEntry> = emptyList()
-        private val gridView: GridView
-        private val adapter: PanelGridAdapter
-
-        init {
-            val bounds = metrics.bounds
-            val lp = LayoutParams(bounds.width.roundToInt().coerceAtLeast(1), bounds.height.roundToInt().coerceAtLeast(1))
-            lp.leftMargin = bounds.left.roundToInt()
-            lp.topMargin = bounds.top.roundToInt()
-            layoutParams = lp
-            background = cardDrawable
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, metrics.cornerRadius)
-                }
-            }
-            clipToOutline = true
-
-            adapter = PanelGridAdapter()
-            gridView = GridView(context).apply {
-                numColumns = metrics.columns
-                stretchMode = GridView.STRETCH_COLUMN_WIDTH
-                isVerticalScrollBarEnabled = false
-                setPadding(
-                    metrics.contentHorizontalPadding.roundToInt(),
-                    metrics.topPadding.roundToInt(),
-                    metrics.contentHorizontalPadding.roundToInt(),
-                    metrics.topPadding.roundToInt(),
-                )
-                clipToPadding = false
-                adapter = this@MoreAppsPanelView.adapter
-                setOnItemClickListener { _, _, position, _ ->
-                    items.getOrNull(position)?.let(onEntryClick)
-                }
-                setOnTouchListener { _, event ->
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN) onTouchActivity()
-                    false
-                }
-            }
-            addView(gridView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        }
-
-        fun setItems(next: List<RadialEntry>) {
-            items = next
-            adapter.notifyDataSetChanged()
-        }
-
-        fun updateColors(next: RadialOverlayColors) {
-            colors = next
-            cardDrawable.setColor(next.panelSurface)
-            adapter.notifyDataSetChanged()
-        }
-
-        fun updateAnimation(reveal: Float, content: Float) {
-            revealProgress = reveal
-            gridView.alpha = content.coerceIn(0f, 1f)
-            gridView.translationY =
-                (1f - content.coerceIn(0f, 1f)) * metrics.iconDiameter * PANEL_CONTENT_TRANSLATION_FRACTION
-            invalidate()
-        }
-
-        override fun dispatchDraw(canvas: Canvas) {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            if (w <= 0f || h <= 0f) return
-            val revealWidth = PanelRevealMotion.extent(w, metrics.iconDiameter, revealProgress)
-            val revealHeight = PanelRevealMotion.extent(h, metrics.iconDiameter, revealProgress)
-            val left = PanelRevealMotion.horizontalOffset(w, revealWidth, anchorOnLeft)
-            val top = PanelRevealMotion.verticalOffset(h, revealHeight)
-            clipRect.set(left, top, left + revealWidth, top + revealHeight)
-            clipPath.rewind()
-            clipPath.addRoundRect(clipRect, metrics.cornerRadius, metrics.cornerRadius, Path.Direction.CW)
-            val save = canvas.save()
-            canvas.clipPath(clipPath)
-            super.dispatchDraw(canvas)
-            canvas.restoreToCount(save)
-        }
-
-        private inner class PanelGridAdapter : BaseAdapter() {
-            override fun getCount(): Int = items.size
-            override fun getItem(position: Int): RadialEntry = items[position]
-            override fun getItemId(position: Int): Long = position.toLong()
-
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val container: LinearLayout
-                val iconView: ImageView
-                val labelView: TextView
-                if (convertView is LinearLayout) {
-                    container = convertView
-                    iconView = container.getChildAt(0) as ImageView
-                    labelView = container.getChildAt(1) as TextView
-                } else {
-                    val iconDiameter = metrics.iconDiameter.roundToInt().coerceAtLeast(1)
-                    val labelGap = (metrics.labelTopOffset - metrics.iconDiameter / 2f).roundToInt().coerceAtLeast(0)
-                    container = LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        gravity = Gravity.CENTER_HORIZONTAL
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            metrics.cellHeight.roundToInt().coerceAtLeast(1),
-                        )
-                    }
-                    iconView = ImageView(context).apply {
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        layoutParams = LinearLayout.LayoutParams(iconDiameter, iconDiameter)
-                    }
-                    labelView = TextView(context).apply {
-                        gravity = Gravity.CENTER_HORIZONTAL
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                        setTextSize(TypedValue.COMPLEX_UNIT_PX, metrics.labelTextSize)
-                        layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                        ).apply { topMargin = labelGap }
-                    }
-                    container.addView(iconView)
-                    container.addView(labelView)
-                }
-                val entry = items[position]
-                iconView.setImageBitmap(entry.icon)
-                labelView.text = entry.label
-                labelView.setTextColor(colors.panelLabel)
-                return container
-            }
-        }
     }
 
     private companion object {
@@ -1218,19 +726,9 @@ internal class CornerRadialOverlayView(
         const val ICON_EDGE_ALPHA = 0f
         // 描边固定为物理 1px 发丝线，不随密度和扇形缩放加粗。
         const val ICON_EDGE_WIDTH_PX = 1f
-        // 24dp 图标在 40dp 圆盘内：点径 3.5、点距 7.125（图标视口单位）。
-        const val MORE_DOT_RADIUS_FRACTION = 1.75f / 24f * 0.6f
-        const val MORE_DOT_SPACING_FRACTION = 7.125f / 24f * 0.6f
-        const val MORE_RIM_WIDTH_FRACTION = 0.02f
         const val COMMIT_FADE_MILLIS = 90L
-        const val PANEL_REVEAL_MILLIS = 260L
-        const val PANEL_CONTENT_DELAY_MILLIS = 45L
-        const val PANEL_CONTENT_FADE_MILLIS = 180L
-        const val PANEL_CONTENT_TRANSLATION_FRACTION = 0.12f
-        val PANEL_DECELERATE = DecelerateInterpolator(2.0f)
         const val TICK_INTERVAL_MS = 80L
         const val GESTURE_TIMEOUT_MS = 5_000L
-        const val PANEL_TIMEOUT_MS = 15_000L
         const val DISMISS_FALLBACK_GRACE_MS = 260L
     }
 }

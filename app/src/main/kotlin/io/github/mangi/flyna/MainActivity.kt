@@ -33,7 +33,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private lateinit var exportBackupLauncher: ActivityResultLauncher<String>
-    private lateinit var importBackupLauncher: ActivityResultLauncher<Array<String>>
     private var latestThemeConfig: ThemeConfig? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,12 +43,6 @@ class MainActivity : ComponentActivity() {
         ) { uri ->
             if (uri != null) viewModel.exportBackup(uri)
         }
-        importBackupLauncher = registerForActivityResult(
-            ActivityResultContracts.OpenDocument(),
-        ) { uri ->
-            if (uri != null) viewModel.importBackup(uri)
-        }
-
         val initialTheme = viewModel.themeConfig.value
         syncNightMode(initialTheme)
         updateEdgeToEdge(initialTheme)
@@ -77,10 +70,6 @@ class MainActivity : ComponentActivity() {
                             BackupOutcome.ExportedAll -> R.string.backup_exported_all
                             BackupOutcome.ExportedAppearanceOnly -> R.string.backup_exported_appearance
                             BackupOutcome.ExportFailed -> R.string.backup_export_failed
-                            BackupOutcome.ImportedAll -> R.string.backup_imported_all
-                            BackupOutcome.ImportedAppearanceOnly -> R.string.backup_imported_appearance_only
-                            BackupOutcome.ImportInvalid -> R.string.backup_import_invalid
-                            BackupOutcome.ImportFailed -> R.string.backup_import_failed
                         }
                         Toast.makeText(this@MainActivity, messageRes, Toast.LENGTH_SHORT).show()
                     }
@@ -112,22 +101,17 @@ class MainActivity : ComponentActivity() {
                     onTriggerShapeChange = viewModel::setTriggerShape,
                     onTriggerHorizontalChange = viewModel::setTriggerHorizontalDp,
                     onTriggerVerticalChange = viewModel::setTriggerVerticalDp,
-                    onPanelScaleChange = viewModel::setPanelScalePercent,
                     onRadialRadiusChange = viewModel::setRadialRadiusPercent,
                     onOutsideTapCloseModeChange = viewModel::setOutsideTapCloseMode,
                     onHandleSwipeUpToMiniEnabledChange = viewModel::setHandleSwipeUpToMiniEnabled,
                     onPauseInLandscapeChange = viewModel::setPauseInLandscape,
                     onPauseInGameModeChange = viewModel::setPauseInGameMode,
-                    onRadialMoreSlotHiddenChange = viewModel::setRadialMoreSlotHidden,
                     onToolIconOverrideChange = viewModel::setToolIconOverride,
                     onRequestScopes = viewModel::requestMissingScopes,
                     onPinnedTargetsChange = viewModel::setPinnedTargets,
                     onExportBackup = {
                         val date = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
                         exportBackupLauncher.launch("flyna-backup-$date.json")
-                    },
-                    onImportBackup = {
-                        importBackupLauncher.launch(arrayOf("*/*"))
                     },
                 )
             }

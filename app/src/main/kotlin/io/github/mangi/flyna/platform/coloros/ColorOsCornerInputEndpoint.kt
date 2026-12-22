@@ -32,6 +32,7 @@ internal class ColorOsCornerInputEndpoint(
     )
     private var side: CornerSide? = null
     private var registered = false
+    private var entriesAvailable = false
     private val inbox = Messenger(Handler(handler.looper) { message -> receive(message); true })
     private val expiry = Runnable { invalidate() }
     private val receiver = object : BroadcastReceiver() {
@@ -61,7 +62,10 @@ internal class ColorOsCornerInputEndpoint(
 
     private fun bind(peer: Messenger) {
         if (client?.binder == peer.binder && peer.binder.isBinderAlive) {
-            try { peer.send(CornerInputProtocol.message(CornerInputProtocol.READY, reply = inbox)) }
+            try {
+                peer.send(CornerInputProtocol.message(CornerInputProtocol.READY, reply = inbox))
+                sendEntryAvailability(peer)
+            }
             catch (exception: RemoteException) {
                 disconnect()
                 log(Log.WARN, "CORNER_INPUT_BIND_FAILED", exception)
@@ -75,9 +79,33 @@ internal class ColorOsCornerInputEndpoint(
             client = peer
             death = recipient
             peer.send(CornerInputProtocol.message(CornerInputProtocol.READY, reply = inbox))
+            sendEntryAvailability(peer)
         } catch (exception: RemoteException) {
             disconnect()
             log(Log.WARN, "CORNER_INPUT_BIND_FAILED", exception)
+        }
+    }
+
+    /** 菜单目录是否具备至少一个可展示的固定项；由 system_server 的权威快照决定。 */
+    fun updateEntryAvailability(available: Boolean) {
+        if (entriesAvailable == available) return
+        entriesAvailable = available
+        client?.let(::sendEntryAvailability)
+    }
+
+    private fun sendEntryAvailability(peer: Messenger) {
+        try {
+            peer.send(
+                CornerInputProtocol.message(CornerInputProtocol.ENTRY_READY).apply {
+                    data.putBoolean(CornerInputProtocol.ENTRIES_READY, entriesAvailable)
+                },
+            )
+        } catch (exception: RemoteException) {
+            disconnect()
+            log(Log.WARN, "CORNER_INPUT_ENTRY_STATE_FAILED", exception)
+        } catch (exception: RuntimeException) {
+            disconnect()
+            log(Log.WARN, "CORNER_INPUT_ENTRY_STATE_FAILED", exception)
         }
     }
 

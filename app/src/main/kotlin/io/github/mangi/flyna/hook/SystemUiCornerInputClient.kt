@@ -33,6 +33,8 @@ internal class SystemUiCornerInputClient(
     private var bootstrapAttempts = 0
     private var pendingMove: Sample? = null
     private var movePosted = false
+    var entriesReady: Boolean = false
+        private set
     private val inbox = Messenger(Handler(handler.looper) { message ->
         try { receive(message) }
         catch (exception: RuntimeException) { report("CORNER_INPUT_REPLY_INVALID", exception) }
@@ -158,6 +160,14 @@ internal class SystemUiCornerInputClient(
             message.replyTo?.let(::connected)
             return
         }
+        if (message.what == CornerInputProtocol.ENTRY_READY) {
+            val next = message.data.getBoolean(CornerInputProtocol.ENTRIES_READY, false)
+            if (next != entriesReady) {
+                entriesReady = next
+                onReady()
+            }
+            return
+        }
         val session = current ?: return
         if (message.peekData()?.getLong(CornerInputProtocol.ID) != session.id) return
         when (message.what) {
@@ -185,6 +195,7 @@ internal class SystemUiCornerInputClient(
             peer.binder.linkToDeath(recipient, 0)
             remote = peer
             death = recipient
+            entriesReady = false
             handler.removeCallbacks(bootstrap)
             onReady()
         } catch (exception: RemoteException) {
@@ -249,6 +260,7 @@ internal class SystemUiCornerInputClient(
         val recipient = death
         remote = null
         death = null
+        entriesReady = false
         clearSession()
         if (peer != null && recipient != null) {
             try { peer.binder.unlinkToDeath(recipient, 0) }

@@ -82,11 +82,6 @@ internal class FrameworkConnectionRepository(private val context: Context) {
             it.copy(triggerVerticalDp = ModulePreferences.coerceTriggerExtentDp(verticalDp))
         }
 
-    fun setPanelScalePercent(percent: Int) =
-        updateSettings {
-            it.copy(panelScalePercent = ModulePreferences.coercePanelScalePercent(percent))
-        }
-
     fun setRadialRadiusPercent(percent: Int) =
         updateSettings {
             it.copy(radialRadiusPercent = ModulePreferences.coerceRadialRadiusPercent(percent))
@@ -104,9 +99,6 @@ internal class FrameworkConnectionRepository(private val context: Context) {
     fun setPauseInGameMode(enabled: Boolean) =
         updateSettings { it.copy(pauseInGameMode = enabled) }
 
-    fun setRadialMoreSlotHidden(hidden: Boolean) =
-        updateSettings { it.copy(radialMoreSlotHidden = hidden) }
-
     /** 设置或清除某个侧边栏工具的自定义图标；encoded 为 null 时清除覆盖。 */
     fun setToolIconOverride(alias: String, encoded: String?) =
         updateSettings { settings ->
@@ -121,21 +113,6 @@ internal class FrameworkConnectionRepository(private val context: Context) {
                 pinsSaved = true,
                 pinnedTargets =
                     io.github.mangi.flyna.config.PinnedTargetCodec.normalize(components),
-            )
-        }
-
-    fun restoreSettings(snapshot: ModuleSettingsSnapshot) =
-        updateSettings {
-            val bothDisabled = !snapshot.leftCornerEnabled && !snapshot.rightCornerEnabled
-            snapshot.copy(
-                leftCornerEnabled = if (bothDisabled) true else snapshot.leftCornerEnabled,
-                rightCornerEnabled = if (bothDisabled) true else snapshot.rightCornerEnabled,
-                cornerTriggerRangeDp = ModulePreferences.coerceCornerTriggerRangeDp(snapshot.cornerTriggerRangeDp),
-                triggerHorizontalDp = ModulePreferences.coerceTriggerExtentDp(snapshot.triggerHorizontalDp),
-                triggerVerticalDp = ModulePreferences.coerceTriggerExtentDp(snapshot.triggerVerticalDp),
-                panelScalePercent = ModulePreferences.coercePanelScalePercent(snapshot.panelScalePercent),
-                radialRadiusPercent = ModulePreferences.coerceRadialRadiusPercent(snapshot.radialRadiusPercent),
-                pinnedTargets = PinnedTargetCodec.normalize(snapshot.pinnedTargets),
             )
         }
 
@@ -188,7 +165,7 @@ internal class FrameworkConnectionRepository(private val context: Context) {
                 activeConnection = connection.copy(confirmedState = confirmed)
                 mutableState.value = confirmed
                 // Hook 进程读取的 RemotePreferences 是进程内缓存且不跨进程回调，
-                // 落盘后立刻把完整快照推过去，设置改动（如面板缩放）才能即时生效。
+                // 落盘后立刻把完整快照推过去，设置改动（如图标距离）才能即时生效。
                 pushSettingsToHooks(next)
                 if (next.pinsSaved != previous.settings.pinsSaved ||
                     next.pinnedTargets != previous.settings.pinnedTargets

@@ -1,6 +1,6 @@
 package io.github.mangi.flyna.gesture
 
-/** 窄弧 DOWN 预期会被输入所有者立即接管；竞争视觉保持到终止或明确的未抢占通知。 */
+/** 命中热区的 DOWN 预期会被输入所有者立即接管；竞争视觉保持到终止或明确的未抢占通知。 */
 internal class CornerVisualGate {
     var defersMoves: Boolean = false
         private set

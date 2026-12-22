@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * LSPosed 的 RemotePreferences 在 Hook 进程内是启动时的进程内缓存，
  * `OnSharedPreferenceChangeListener` 不会跨进程回调；不注册这个接收器，
- * 改完设置（如面板缩放）需要重启相关进程才会生效。
+ * 改完设置（如图标距离）需要重启相关进程才会生效。
  */
 internal object SettingsPush {
     private val registered = AtomicBoolean(false)
@@ -49,7 +49,7 @@ internal object SettingsPush {
                         SettingsPushCodec.decode(
                             intent.getStringExtra(ModulePreferences.EXTRA_SETTINGS_SNAPSHOT),
                         ) ?: return
-                    log(Log.INFO, "SETTINGS_PUSH_RECEIVED_SCALE${next.panelScalePercent}", null)
+                    log(Log.INFO, "SETTINGS_PUSH_RECEIVED_RADIUS${next.radialRadiusPercent}", null)
                     configuration.override(next)
                 }
             }

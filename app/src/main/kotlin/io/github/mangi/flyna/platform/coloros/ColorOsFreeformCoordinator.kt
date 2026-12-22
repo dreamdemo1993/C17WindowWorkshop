@@ -51,14 +51,14 @@ internal class ColorOsFreeformCoordinator(
         )
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val launcher = ColorOsFreeformLauncher(context)
-    private val sidebar = ColorOsSidebarClient(context, handler, logger)
     private val appCatalog =
-        ColorOsAppCatalog(context, catalogExecutor, logger) { snapshot ->
+        ColorOsAppCatalog(context, catalogExecutor) { snapshot ->
             handler.post {
                 // 后台任务完成时配置可能已再次变化，旧结果不得覆盖新外观。
                 if (snapshot.matches(lastSettings)) {
                     catalogSnapshot = snapshot
                     overlay?.updateRadialAppearance(snapshot)
+                    syncInputReadiness()
                 }
             }
         }
@@ -69,11 +69,11 @@ internal class ColorOsFreeformCoordinator(
     private val packageReceiver =
         object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
+                if (!lastSettings.enabled) return
                 entryCatalog.invalidate()
-                if (lastSettings.enabled) {
-                    appCatalog.refresh(lastSettings)
-                    if (lastSettings.pinnedTargets.any { it is PinnedTarget.Sidebar }) entryCatalog.refresh()
-                }
+                catalogSnapshot = catalogSnapshot.copy(radialApps = emptyList())
+                syncInputReadiness()
+                if (lastSettings.pinnedTargets.any { it is PinnedTarget.Sidebar }) entryCatalog.refresh()
             }
         }
     private val pinnedTargetsReceiver =
@@ -108,7 +108,6 @@ internal class ColorOsFreeformCoordinator(
     @Volatile
     private var pointerGeneration = 0L
     private var overlay: CornerRadialOverlayView? = null
-    private var morePanelActive = false
     private var lastSettings = ModuleSettingsSnapshot(enabled = false)
     private var inputEnabled = false
     private val inputEndpoint = ColorOsCornerInputEndpoint(
@@ -177,23 +176,47 @@ internal class ColorOsFreeformCoordinator(
                 settings.pinnedTargets != lastSettings.pinnedTargets
         if (settings != lastSettings) {
             inputEndpoint.invalidate()
-            logger(Log.INFO, "COORDINATOR_SETTINGS_SCALE${settings.panelScalePercent}_RADIUS${settings.radialRadiusPercent}", null)
+            logger(Log.INFO, "COORDINATOR_SETTINGS_RADIUS${settings.radialRadiusPercent}", null)
         }
         lastSettings = settings
         if (environmentState.isGestureAllowed(refreshKeyguard = true) && (settings.leftCornerEnabled || settings.rightCornerEnabled)) {
             val resuming = !inputEnabled
             inputEnabled = true
-            if ((resuming || selectionChanged) && settings.pinnedTargets.any { it is PinnedTarget.Sidebar }) entryCatalog.refresh()
-            registerPointerListener()
-            if (resuming || selectionChanged || !catalogSnapshot.matches(settings) || catalogSnapshot.radialApps.isEmpty()) {
-                appCatalog.refresh(settings, reloadApps = resuming || selectionChanged || catalogSnapshot.radialApps.isEmpty())
+            if (settings.pinnedTargets.isNotEmpty()) {
+                if ((resuming || selectionChanged) && settings.pinnedTargets.any { it is PinnedTarget.Sidebar }) entryCatalog.refresh()
+                registerPointerListener()
+                if (resuming || selectionChanged || !catalogSnapshot.matches(settings) || catalogSnapshot.radialApps.isEmpty()) {
+                    appCatalog.refresh(settings, reloadApps = resuming || selectionChanged || catalogSnapshot.radialApps.isEmpty())
+                }
+            } else {
+                entryCatalog.cancelLaunch()
+                unregisterPointerListener()
             }
         } else {
-            sidebar.cancel()
             entryLaunchGeneration++
             entryCatalog.cancel()
             unregisterPointerListener()
             inputEnabled = false
+            inputEndpoint.invalidate()
+            removeOverlay()
+        }
+        syncInputReadiness()
+    }
+
+    private fun hasUsableEntries(): Boolean =
+        CornerInputReadiness.hasUsableEntries(
+            inputEnabled = inputEnabled,
+            radialEntryCount = catalogSnapshot.radialApps.size,
+            snapshotPinsSaved = catalogSnapshot.settings.pinsSaved,
+            snapshotPins = catalogSnapshot.settings.pinnedTargets,
+            currentPinsSaved = lastSettings.pinsSaved,
+            currentPins = lastSettings.pinnedTargets,
+        )
+
+    private fun syncInputReadiness() {
+        val ready = hasUsableEntries()
+        inputEndpoint.updateEntryAvailability(ready)
+        if (!ready) {
             inputEndpoint.invalidate()
             removeOverlay()
         }
@@ -248,7 +271,7 @@ internal class ColorOsFreeformCoordinator(
     }
 
     private fun prepareCornerInput(x: Float, y: Float): CornerSide? {
-        if (!inputEnabled || morePanelActive || !isGestureEnvironmentAllowed()) return null
+        if (!hasUsableEntries() || !isGestureEnvironmentAllowed()) return null
         val geometry = DisplayCornerGeometry.read(context, lastSettings) ?: return null
         val side = geometry.detectSide(x, y, lastSettings.leftCornerEnabled, lastSettings.rightCornerEnabled) ?: return null
         pointerGeneration++
@@ -259,7 +282,7 @@ internal class ColorOsFreeformCoordinator(
     }
 
     private fun handleCornerInput(what: Int, side: CornerSide, x: Float, y: Float) {
-        if (!inputEnabled || !isGestureEnvironmentAllowed()) {
+        if (!hasUsableEntries() || !isGestureEnvironmentAllowed()) {
             inputEndpoint.invalidate()
             removeOverlay()
             return
@@ -285,17 +308,18 @@ internal class ColorOsFreeformCoordinator(
         entryLaunchGeneration++
         entryCatalog.cancelLaunch()
         removeOverlay()
-        morePanelActive = false
-        val params = createOverlayParams(focusable = false)
+        if (!hasUsableEntries()) {
+            inputEndpoint.invalidate()
+            return
+        }
+        val params = createOverlayParams()
         var view: CornerRadialOverlayView? = null
         try {
             view = CornerRadialOverlayView(context, this)
-            view.moreSlotHidden = lastSettings.radialMoreSlotHidden
-            view.panelScalePercent = lastSettings.panelScalePercent
             view.radialRadiusPercent = lastSettings.radialRadiusPercent
             logger(
                 Log.INFO,
-                "OVERLAY_OPEN_SCALE${lastSettings.panelScalePercent}_RADIUS${lastSettings.radialRadiusPercent}",
+                "OVERLAY_OPEN_RADIUS${lastSettings.radialRadiusPercent}",
                 null,
             )
             view.begin(
@@ -386,64 +410,6 @@ internal class ColorOsFreeformCoordinator(
         }
     }
 
-    override fun onMorePanelRequested() {
-        if (!isGestureEnvironmentAllowed()) {
-            removeOverlay()
-            return
-        }
-        val view = overlay ?: return
-        morePanelActive = true
-        inputEndpoint.release()
-        if (!sidebar.open(
-                beforeOpen = {
-                    if (overlay === view && lastSettings.enabled && isGestureEnvironmentAllowed()) {
-                        view.retainBackdropForPanel()
-                        true
-                    } else false
-                },
-                onResult = { result ->
-                    logger(Log.INFO, "MORE_PANEL_OUTCOME_${result.name}", null)
-                    if (overlay === view) {
-                        if (result == ColorOsSidebarClient.Outcome.Fallback && lastSettings.enabled && isGestureEnvironmentAllowed() &&
-                            context.getSystemService(android.os.UserManager::class.java)?.isUserForeground == true
-                        ) {
-                            view.visibility = android.view.View.VISIBLE
-                            appCatalog.ensurePanelApps(lastSettings) { snapshot ->
-                                handler.post {
-                                    if (overlay === view) view.updatePanelApps(snapshot)
-                                }
-                            }
-                            showBuiltInMorePanel(view)
-                        } else if (result != ColorOsSidebarClient.Outcome.Shown) removeOverlay()
-                    }
-                },
-                onExitStarted = { if (overlay === view) view.beginBackdropExit() },
-                onHideBackdrop = { hidden ->
-                    if (overlay === view) view.hideBackdropAfterFrame(hidden) else hidden()
-                },
-                onClosed = { if (overlay === view) removeOverlay() },
-            )
-        ) removeOverlay()
-    }
-
-    private fun showBuiltInMorePanel(view: CornerRadialOverlayView) {
-        val params = createOverlayParams(focusable = true)
-        try {
-            windowManager.updateViewLayout(view, params)
-            view.showBuiltInMorePanel()
-            val metrics = view.currentPanelMetrics()
-            logger(
-                Log.INFO,
-                "BUILTIN_PANEL_SHOWN_SCALE${lastSettings.panelScalePercent}_W${metrics?.bounds?.width?.toInt()}_H${metrics?.bounds?.height?.toInt()}_ICON${metrics?.iconDiameter?.toInt()}",
-                null,
-            )
-            view.requestFocus()
-        } catch (exception: RuntimeException) {
-            logger(Log.WARN, "SYSTEM_OVERLAY_FOCUS_FAILED", exception)
-            removeOverlay()
-        }
-    }
-
     override fun onDismissRequested() {
         inputEndpoint.release()
         removeOverlay()
@@ -453,15 +419,7 @@ internal class ColorOsFreeformCoordinator(
         logOverlayFailure("SYSTEM_OVERLAY_DISPOSE_FAILED", throwable)
     }
 
-    private fun createOverlayParams(focusable: Boolean): WindowManager.LayoutParams {
-        // 非聚焦窗不带 ALT 时位于输入法上方；聚焦面板则需要 ALT 保持相同层级。
-        val inputFlags =
-            if (focusable) {
-                WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
-            } else {
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            }
+    private fun createOverlayParams(): WindowManager.LayoutParams {
         return WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -469,7 +427,8 @@ internal class ColorOsFreeformCoordinator(
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
-                inputFlags,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.FILL
@@ -483,8 +442,6 @@ internal class ColorOsFreeformCoordinator(
     private fun removeOverlay() {
         val view = overlay ?: return
         overlay = null
-        if (sidebar.isPending) sidebar.cancel()
-        morePanelActive = false
         val cleanupFailure = view.disposeOverlay()
         try {
             windowManager.removeViewImmediate(view)

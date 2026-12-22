@@ -75,7 +75,7 @@ internal object RadialEntryMotion {
     }
 
     /**
-     * 按槽位（0 为最贴近底边的“更多”，向上递增）施加微错峰与圆弧角度舒展。
+     * 按槽位（0 为最贴近触发角的槽位，向远端递增）施加微错峰与圆弧角度舒展。
      */
     fun sampleItem(linearProgress: Float, slot: Int, itemCount: Int): RadialEntryVisuals {
         val clampedProgress = linearProgress.coerceIn(0f, 1f)

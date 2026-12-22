@@ -13,8 +13,6 @@ internal data class ModuleSettingsSnapshot(
     val triggerHorizontalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
     /** 触发热区纵向高度 dp（三角形使用）；未配置时沿用扇形半径值。 */
     val triggerVerticalDp: Int = ModulePreferences.DEFAULT_CORNER_TRIGGER_RANGE_DP,
-    /** 「全部」面板整体缩放百分比。 */
-    val panelScalePercent: Int = ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
     /** 扇形菜单图标距离角落的百分比（100 为基线半径）。 */
     val radialRadiusPercent: Int = ModulePreferences.DEFAULT_RADIAL_RADIUS_PERCENT,
     val pinsSaved: Boolean = false,
@@ -25,7 +23,6 @@ internal data class ModuleSettingsSnapshot(
         ModulePreferences.DEFAULT_HANDLE_SWIPE_UP_TO_MINI_ENABLED,
     val pauseInLandscape: Boolean = ModulePreferences.DEFAULT_PAUSE_IN_LANDSCAPE,
     val pauseInGameMode: Boolean = ModulePreferences.DEFAULT_PAUSE_IN_GAME_MODE,
-    val radialMoreSlotHidden: Boolean = ModulePreferences.DEFAULT_RADIAL_MORE_SLOT_HIDDEN,
     /** 侧边栏工具图标自定义覆盖（`alias → Base64 PNG`），用 String 承载保证数据类相等性为值语义。 */
     val toolIconOverrides: Map<String, String> = emptyMap(),
 ) {
@@ -56,10 +53,6 @@ internal data class ModuleSettingsSnapshot(
                 ModulePreferences.coerceTriggerExtentDp(triggerVerticalDp),
             )
             .putInt(
-                ModulePreferences.KEY_PANEL_SCALE_PERCENT,
-                ModulePreferences.coercePanelScalePercent(panelScalePercent),
-            )
-            .putInt(
                 ModulePreferences.KEY_RADIAL_RADIUS_PERCENT,
                 ModulePreferences.coerceRadialRadiusPercent(radialRadiusPercent),
             )
@@ -70,10 +63,6 @@ internal data class ModuleSettingsSnapshot(
             .putBoolean(
                 ModulePreferences.KEY_HANDLE_SWIPE_UP_TO_MINI_ENABLED,
                 handleSwipeUpToMiniEnabled,
-            )
-            .putBoolean(
-                ModulePreferences.KEY_RADIAL_MORE_SLOT_HIDDEN,
-                radialMoreSlotHidden,
             )
         if (toolIconOverrides.isEmpty()) {
             editor.remove(ModulePreferences.KEY_TOOL_ICON_OVERRIDES)
@@ -139,13 +128,6 @@ internal data class ModuleSettingsSnapshot(
                 storedTriggerExtentDp(ModulePreferences.KEY_TRIGGER_HORIZONTAL_DP)
             val triggerVerticalDp =
                 storedTriggerExtentDp(ModulePreferences.KEY_TRIGGER_VERTICAL_DP)
-            val panelScalePercent =
-                ModulePreferences.coercePanelScalePercent(
-                    preferences.getInt(
-                        ModulePreferences.KEY_PANEL_SCALE_PERCENT,
-                        ModulePreferences.DEFAULT_PANEL_SCALE_PERCENT,
-                    ),
-                )
             val radialRadiusPercent =
                 ModulePreferences.coerceRadialRadiusPercent(
                     preferences.getInt(
@@ -181,7 +163,6 @@ internal data class ModuleSettingsSnapshot(
                 triggerShape = triggerShape,
                 triggerHorizontalDp = triggerHorizontalDp,
                 triggerVerticalDp = triggerVerticalDp,
-                panelScalePercent = panelScalePercent,
                 radialRadiusPercent = radialRadiusPercent,
                 pinsSaved = pinsSaved,
                 pinnedTargets = pins,
@@ -194,10 +175,6 @@ internal data class ModuleSettingsSnapshot(
                 pauseInGameMode = preferences.getBoolean(
                     ModulePreferences.KEY_PAUSE_IN_GAME_MODE,
                     ModulePreferences.DEFAULT_PAUSE_IN_GAME_MODE,
-                ),
-                radialMoreSlotHidden = preferences.getBoolean(
-                    ModulePreferences.KEY_RADIAL_MORE_SLOT_HIDDEN,
-                    ModulePreferences.DEFAULT_RADIAL_MORE_SLOT_HIDDEN,
                 ),
                 toolIconOverrides = ToolIconOverrideCodec.decode(
                     preferences.getString(ModulePreferences.KEY_TOOL_ICON_OVERRIDES, null),

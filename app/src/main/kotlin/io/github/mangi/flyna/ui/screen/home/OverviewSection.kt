@@ -157,7 +157,7 @@ private fun OverviewDualCards(
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 触发区域卡：内置底层弧带水印
+        // 触发区域卡：按当前形状绘制底层热区水印
         Card(
             modifier = Modifier
                 .weight(1f)

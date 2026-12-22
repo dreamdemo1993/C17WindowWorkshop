@@ -134,8 +134,10 @@ internal class SystemUiCornerInputMonitor(
             module.log(Log.WARN, TAG, "SYSTEMUI_CORNER_GEOMETRY_UNAVAILABLE", exception)
             null
         } else null
-        updateSide(CornerSide.Left, allowed && snapshot.leftCornerEnabled, geometry)
-        updateSide(CornerSide.Right, allowed && snapshot.rightCornerEnabled, geometry)
+        val hasConfiguredPins = snapshot.pinnedTargets.isNotEmpty()
+        updateSide(CornerSide.Left, allowed && hasConfiguredPins && snapshot.leftCornerEnabled, geometry)
+        updateSide(CornerSide.Right, allowed && hasConfiguredPins && snapshot.rightCornerEnabled, geometry)
+        if (allowed && hasConfiguredPins) inputClient.requestConnection()
         publishReadiness()
     }
 
@@ -214,7 +216,7 @@ internal class SystemUiCornerInputMonitor(
     }
 
     private fun isOwnerReady(): Boolean =
-        inputClient.isReady && settings.enabled && bindings.isNotEmpty() &&
+        inputClient.isReady && inputClient.entriesReady && settings.enabled && bindings.isNotEmpty() &&
             (!settings.leftCornerEnabled || bindings.containsKey(CornerSide.Left)) &&
             (!settings.rightCornerEnabled || bindings.containsKey(CornerSide.Right))
 

@@ -23,7 +23,7 @@ internal class ColorOsSidebarEntries(private val context: Context, loader: Class
 
     fun sidebarHidden(): Boolean = access.sidebarHidden()
 
-    /** 与原生全部面板一致，在工作线程获取目录；图标压到固定上限后才跨进程传输。 */
+    /** 在工作线程获取侧边栏目录；图标压到固定上限后才跨进程传输。 */
     fun load(userId: Int): List<SelectableEntry> = entries(includeClones = true).mapNotNull { bean ->
         val target = access.target(bean, userId) ?: return@mapNotNull null
         val packageName = access.packageName(bean) ?: ""

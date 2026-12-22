@@ -30,10 +30,6 @@ internal enum class BackupOutcome {
     ExportedAll,
     ExportedAppearanceOnly,
     ExportFailed,
-    ImportedAll,
-    ImportedAppearanceOnly,
-    ImportInvalid,
-    ImportFailed,
 }
 
 internal class FlynaViewModel(private val container: AppContainer) : ViewModel() {
@@ -88,8 +84,6 @@ internal class FlynaViewModel(private val container: AppContainer) : ViewModel()
 
     fun setTriggerVerticalDp(verticalDp: Int) = frameworkRepository.setTriggerVerticalDp(verticalDp)
 
-    fun setPanelScalePercent(percent: Int) = frameworkRepository.setPanelScalePercent(percent)
-
     fun setRadialRadiusPercent(percent: Int) = frameworkRepository.setRadialRadiusPercent(percent)
 
     fun setOutsideTapCloseMode(mode: OutsideTapCloseMode) =
@@ -101,9 +95,6 @@ internal class FlynaViewModel(private val container: AppContainer) : ViewModel()
     fun setPauseInLandscape(enabled: Boolean) = frameworkRepository.setPauseInLandscape(enabled)
 
     fun setPauseInGameMode(enabled: Boolean) = frameworkRepository.setPauseInGameMode(enabled)
-
-    fun setRadialMoreSlotHidden(hidden: Boolean) =
-        frameworkRepository.setRadialMoreSlotHidden(hidden)
 
     fun setToolIconOverride(alias: String, encoded: String?) =
         frameworkRepository.setToolIconOverride(alias, encoded)
@@ -151,56 +142,7 @@ internal class FlynaViewModel(private val container: AppContainer) : ViewModel()
         }
     }
 
-    fun importBackup(uri: Uri) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val raw = try {
-                val stream = appContext.contentResolver.openInputStream(uri)
-                    ?: throw IOException("Unable to open input stream")
-                stream.use { input ->
-                    val buffer = ByteArray(MAX_READ_BYTES + 1)
-                    var total = 0
-                    while (total < buffer.size) {
-                        val read = input.read(buffer, total, buffer.size - total)
-                        if (read <= 0) break
-                        total += read
-                    }
-                    if (total > MAX_READ_BYTES) {
-                        mutableBackupEvents.tryEmit(BackupOutcome.ImportInvalid)
-                        return@launch
-                    }
-                    String(buffer, 0, total, Charsets.UTF_8)
-                }
-            } catch (_: IOException) {
-                mutableBackupEvents.tryEmit(BackupOutcome.ImportFailed)
-                return@launch
-            } catch (_: SecurityException) {
-                mutableBackupEvents.tryEmit(BackupOutcome.ImportFailed)
-                return@launch
-            } catch (_: RuntimeException) {
-                mutableBackupEvents.tryEmit(BackupOutcome.ImportFailed)
-                return@launch
-            }
-            val decoded = SettingsBackupCodec.decode(raw)
-            if (decoded == null) {
-                mutableBackupEvents.tryEmit(BackupOutcome.ImportInvalid)
-                return@launch
-            }
-            appearancePreferences.updateThemeConfig(decoded.themeConfig)
-            val moduleSettings = decoded.moduleSettings
-            val canWriteModule = frameworkState.value.canChangeSettings
-            val outcome = if (moduleSettings != null && canWriteModule) {
-                frameworkRepository.restoreSettings(moduleSettings)
-                BackupOutcome.ImportedAll
-            } else {
-                BackupOutcome.ImportedAppearanceOnly
-            }
-            mutableBackupEvents.tryEmit(outcome)
-        }
-    }
-
     companion object {
-        private const val MAX_READ_BYTES = 512 * 1024
-
         fun factory(container: AppContainer): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

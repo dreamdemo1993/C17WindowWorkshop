@@ -33,8 +33,8 @@ internal object RadialGeometry {
         val step = SPAN_DEGREES / itemCount
         val centers =
             List(itemCount) { index ->
-                // “更多”占最靠近角落的 0 号槽；应用按列表顺序从外侧向角落排列，
-                // 因此列表第一个应用使用最外侧的槽位，避免设置页与扇形视觉顺序相反。
+                // 固定项按列表顺序从外侧向角落排列，第一个应用使用最外侧的槽位，
+                // 避免设置页与扇形视觉顺序相反。
                 val slot = itemCount - index - 1
                 val angle =
                     if (side == CornerSide.Left) {
@@ -60,20 +60,30 @@ internal object RadialGeometry {
         keepRadius: Float,
     ): Int? {
         if (layout.radius <= 0f) return null
-        if (previous != null && previous in layout.itemCenters.indices) {
-            val center = layout.itemCenters[previous]
-            if (hypot(x - center.x, y - center.y) <= keepRadius) return previous
-        }
-        return layout.itemCenters
+        val nearestIndex = layout.itemCenters
             .indices
             .minByOrNull { index ->
                 val center = layout.itemCenters[index]
                 hypot(x - center.x, y - center.y)
             }
-            ?.takeIf { index ->
-                val center = layout.itemCenters[index]
-                hypot(x - center.x, y - center.y) <= enterRadius
+        val nearestCenter = nearestIndex?.let(layout.itemCenters::get)
+        val nearestDistance = nearestCenter?.let { hypot(x - it.x, y - it.y) } ?: return null
+        val previousCenter = previous?.takeIf { it in layout.itemCenters.indices }?.let(layout.itemCenters::get)
+        if (previousCenter != null) {
+            val previousDistance = hypot(x - previousCenter.x, y - previousCenter.y)
+            if (previousDistance <= keepRadius) {
+                if (nearestIndex == previous) return previous
+                // 新图标核心区优先，但在两图标交界处保留旧选择，避免来回抖动。
+                val switchHysteresis = (keepRadius - enterRadius).coerceAtLeast(0f)
+                if (nearestDistance <= enterRadius &&
+                    previousDistance - nearestDistance >= switchHysteresis
+                ) {
+                    return nearestIndex
+                }
+                return previous
             }
+        }
+        return nearestIndex?.takeIf { nearestDistance <= enterRadius }
     }
 
     fun polarAngle(layout: RadialLayout, point: GesturePoint): Float =

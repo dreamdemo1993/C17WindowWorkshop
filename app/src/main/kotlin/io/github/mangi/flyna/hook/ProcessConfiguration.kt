@@ -49,7 +49,7 @@ internal class ProcessConfiguration(
 
     /** 诊断用：压缩成一行的关键设置摘要，便于真机日志核对。 */
     private fun describe(next: ModuleSettingsSnapshot): String =
-        "SCALE${next.panelScalePercent}_SHAPE${next.triggerShape.storedValue}_R${next.cornerTriggerRangeDp}_H${next.triggerHorizontalDp}_V${next.triggerVerticalDp}"
+        "SHAPE${next.triggerShape.storedValue}_R${next.cornerTriggerRangeDp}_H${next.triggerHorizontalDp}_V${next.triggerVerticalDp}_RADIUS${next.radialRadiusPercent}"
 
     private fun refresh(preferences: SharedPreferences, initial: Boolean) {
         val next =
