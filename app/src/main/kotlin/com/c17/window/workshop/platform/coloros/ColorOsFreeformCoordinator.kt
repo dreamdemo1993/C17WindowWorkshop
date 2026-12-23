@@ -96,6 +96,7 @@ internal class ColorOsFreeformCoordinator(
                         ),
                         pinnedTargets = targets,
                     ),
+                    intent.getLongExtra(ModulePreferences.EXTRA_SETTINGS_REVISION, 0L),
                 )
             }
         }

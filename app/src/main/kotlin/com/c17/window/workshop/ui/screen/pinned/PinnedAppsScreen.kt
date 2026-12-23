@@ -79,6 +79,7 @@ import com.c17.window.workshop.config.PinnedTarget
 import com.c17.window.workshop.config.PinnedTargetCodec
 import com.c17.window.workshop.framework.FrameworkConnectionState
 import com.c17.window.workshop.ui.component.AdaptiveTopAppBar
+import com.c17.window.workshop.ui.component.C17RefreshIcon
 import com.c17.window.workshop.ui.component.GlassDialogTextButton
 import com.c17.window.workshop.ui.component.LocalBlurEnabled
 import com.c17.window.workshop.ui.component.LocalPageBackdrop
@@ -115,7 +116,6 @@ import top.yukonga.miuix.kmp.icon.glass.Close
 import top.yukonga.miuix.kmp.icon.glass.Edit
 import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.icon.glass.Search
-import top.yukonga.miuix.kmp.icon.glass.RotateLeft
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -260,7 +260,7 @@ internal fun PinnedAppsScreen(
                                 Toast.makeText(context, "正在刷新侧边栏目录", Toast.LENGTH_SHORT).show()
                                 refreshCatalog(true)
                             },
-                            glassIcon = MiuixIcons.Glass.RotateLeft,
+                            glassIcon = C17RefreshIcon,
                             contentDescription = "刷新侧边栏目录",
                             enabled = !refreshingCatalog,
                             tint = if (refreshingCatalog) colors.subText else colors.accent,

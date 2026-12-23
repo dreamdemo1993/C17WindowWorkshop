@@ -10,7 +10,13 @@ internal object ModulePreferences {
     /** 设置变更后由模块 App 推送给 Hook 进程的完整配置快照。 */
     const val ACTION_SETTINGS_CHANGED =
         "${BuildConfig.APPLICATION_ID}.action.SETTINGS_CHANGED"
+    const val ACTION_TOOL_ICON_CHANGED =
+        "${BuildConfig.APPLICATION_ID}.action.TOOL_ICON_CHANGED"
     const val EXTRA_SETTINGS_SNAPSHOT = "settings_snapshot"
+    const val EXTRA_SETTINGS_REVISION = "settings_revision"
+    const val EXTRA_TOOL_ICON_ALIAS = "tool_icon_alias"
+    const val EXTRA_TOOL_ICON_ENCODED = "tool_icon_encoded"
+    const val EXTRA_TOOL_ICON_CLEARED = "tool_icon_cleared"
     const val EXTRA_PINNED_TARGETS = "pinned_targets"
     const val EXTRA_PINS_SAVED = "pins_saved"
     const val EXTRA_MODULE_ENABLED = "module_enabled"

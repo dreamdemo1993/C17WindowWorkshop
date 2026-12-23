@@ -1,9 +1,11 @@
 package com.c17.window.workshop.framework
 
 import android.annotation.SuppressLint
+import android.app.BroadcastOptions
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.SystemClock
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import com.c17.window.workshop.config.ModulePreferences
@@ -13,9 +15,11 @@ import com.c17.window.workshop.config.OutsideTapCloseMode
 import com.c17.window.workshop.config.PinnedTarget
 import com.c17.window.workshop.config.PinnedTargetCodec
 import com.c17.window.workshop.config.TriggerShape
+import com.c17.window.workshop.config.ToolIconOverrideCodec
 import java.util.IdentityHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +33,7 @@ internal class FrameworkConnectionRepository(private val context: Context) {
     private val pendingServices = IdentityHashMap<XposedService, Unit>()
     private val unavailableServices = IdentityHashMap<XposedService, FrameworkConnectionState>()
     private var activeConnection: ActiveConnection? = null
+    private val settingsRevision = AtomicLong(0L)
 
     private val mutableState = MutableStateFlow(FrameworkConnectionState())
     val state: StateFlow<FrameworkConnectionState> = mutableState.asStateFlow()
@@ -166,11 +171,14 @@ internal class FrameworkConnectionRepository(private val context: Context) {
                 mutableState.value = confirmed
                 // Hook 进程读取的 RemotePreferences 是进程内缓存且不跨进程回调，
                 // 落盘后立刻把完整快照推过去，设置改动（如图标距离）才能即时生效。
-                pushSettingsToHooks(next)
+                val revision = settingsRevision.updateAndGet { last ->
+                    maxOf(last + 1, SystemClock.elapsedRealtime())
+                }
+                pushSettingsToHooks(next, previous.settings, revision)
                 if (next.pinsSaved != previous.settings.pinsSaved ||
                     next.pinnedTargets != previous.settings.pinnedTargets
                 ) {
-                    notifyPinnedTargetsChanged(next)
+                    notifyPinnedTargetsChanged(next, revision)
                 }
             } else {
                 isolateFailedConnection(connection, previous)
@@ -185,36 +193,81 @@ internal class FrameworkConnectionRepository(private val context: Context) {
         "com.coloros.smartsidebar",
     )
 
-    private fun pushSettingsToHooks(settings: ModuleSettingsSnapshot) {
+    private fun pushSettingsToHooks(
+        settings: ModuleSettingsSnapshot,
+        previous: ModuleSettingsSnapshot,
+        revision: Long,
+    ) {
         try {
-            var payload = SettingsPushCodec.encode(settings)
+            var payload = SettingsPushCodec.encode(settings, revision = revision)
             if (payload.length > SettingsPushCodec.MAX_PUSH_CHARS) {
-                // 自定义图标可能让载荷超出广播事务上限；优先保证其余设置能即时生效。
-                payload = SettingsPushCodec.encode(settings, includeToolIconOverrides = false)
-            }
-            if (payload.length > SettingsPushCodec.MAX_PUSH_CHARS) return
-            // 显式指定各 Hook 进程所在包名，避免隐式广播被厂商策略拦截；接收端按值去重。
-            for (target in SETTINGS_PUSH_TARGETS) {
-                runCatching {
-                    context.sendBroadcast(
-                        Intent(ModulePreferences.ACTION_SETTINGS_CHANGED)
-                            .setPackage(target)
-                            .putExtra(ModulePreferences.EXTRA_SETTINGS_SNAPSHOT, payload),
+                // 大图标不进入完整快照：常规设置保留现有图标，图标本身走增量广播。
+                payload =
+                    SettingsPushCodec.encode(
+                        settings,
+                        includeToolIconOverrides = false,
+                        preserveToolIconOverrides = true,
+                        revision = revision,
                     )
-                }
+                if (payload.length > SettingsPushCodec.MAX_PUSH_CHARS) return
+                sendSettingsBroadcast(payload)
+                pushToolIconChanges(previous, settings, revision)
+                return
             }
-            runCatching {
-                context.sendBroadcast(
-                    Intent(ModulePreferences.ACTION_SETTINGS_CHANGED)
-                        .putExtra(ModulePreferences.EXTRA_SETTINGS_SNAPSHOT, payload),
-                )
-            }
+            sendSettingsBroadcast(payload)
         } catch (_: RuntimeException) {
             // 广播只是加速生效；远端偏好落盘仍是权威数据，失败不影响持久化。
         }
     }
 
-    private fun notifyPinnedTargetsChanged(settings: ModuleSettingsSnapshot) {
+    private fun sendSettingsBroadcast(payload: String) {
+        val intent =
+            Intent(ModulePreferences.ACTION_SETTINGS_CHANGED)
+                .putExtra(ModulePreferences.EXTRA_SETTINGS_SNAPSHOT, payload)
+        // 显式指定各 Hook 进程所在包名，避免隐式广播被厂商策略拦截；接收端按值去重。
+        for (target in SETTINGS_PUSH_TARGETS) {
+            broadcastWithIdentity(Intent(intent).setPackage(target))
+        }
+        broadcastWithIdentity(Intent(intent))
+    }
+
+    private fun pushToolIconChanges(
+        previous: ModuleSettingsSnapshot,
+        next: ModuleSettingsSnapshot,
+        revision: Long,
+    ) {
+        val aliases =
+            (previous.toolIconOverrides.keys + next.toolIconOverrides.keys)
+                .filter { alias -> previous.toolIconOverrides[alias] != next.toolIconOverrides[alias] }
+                .distinct()
+        for (alias in aliases) {
+            val encoded = next.toolIconOverrides[alias]
+            if (encoded != null && encoded.length > ToolIconOverrideCodec.MAX_ENCODED_LENGTH) continue
+            val intent =
+                Intent(ModulePreferences.ACTION_TOOL_ICON_CHANGED)
+                    .putExtra(ModulePreferences.EXTRA_TOOL_ICON_ALIAS, alias)
+                    .putExtra(ModulePreferences.EXTRA_SETTINGS_REVISION, revision)
+            if (encoded == null) {
+                intent.putExtra(ModulePreferences.EXTRA_TOOL_ICON_CLEARED, true)
+            } else {
+                intent.putExtra(ModulePreferences.EXTRA_TOOL_ICON_ENCODED, encoded)
+            }
+            for (target in SETTINGS_PUSH_TARGETS) {
+                broadcastWithIdentity(Intent(intent).setPackage(target))
+            }
+            broadcastWithIdentity(Intent(intent))
+        }
+    }
+
+    private fun broadcastWithIdentity(intent: Intent) {
+        val options =
+            BroadcastOptions.makeBasic()
+                .setShareIdentityEnabled(true)
+                .toBundle()
+        context.sendBroadcast(intent, null, options)
+    }
+
+    private fun notifyPinnedTargetsChanged(settings: ModuleSettingsSnapshot, revision: Long) {
         val intent = Intent(ModulePreferences.ACTION_PINNED_TARGETS_CHANGED).apply {
             putExtra(
                 ModulePreferences.EXTRA_PINNED_TARGETS,
@@ -222,10 +275,11 @@ internal class FrameworkConnectionRepository(private val context: Context) {
             )
             putExtra(ModulePreferences.EXTRA_PINS_SAVED, settings.pinsSaved)
             putExtra(ModulePreferences.EXTRA_MODULE_ENABLED, settings.enabled)
+            putExtra(ModulePreferences.EXTRA_SETTINGS_REVISION, revision)
         }
         try {
-            context.sendBroadcast(intent.setPackage("android"))
-            context.sendBroadcast(intent.setPackage("com.coloros.smartsidebar"))
+            broadcastWithIdentity(Intent(intent).setPackage("android"))
+            broadcastWithIdentity(Intent(intent).setPackage("com.coloros.smartsidebar"))
         } catch (_: RuntimeException) {
             // Remote preference commit remains authoritative if a target process is unavailable.
         }

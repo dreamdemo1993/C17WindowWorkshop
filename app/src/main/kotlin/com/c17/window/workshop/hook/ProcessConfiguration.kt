@@ -18,6 +18,7 @@ internal class ProcessConfiguration(
         private set
 
     private val listeners = CopyOnWriteArrayList<(ModuleSettingsSnapshot) -> Unit>()
+    private var overrideRevision: Long = Long.MIN_VALUE
     private var preferences: SharedPreferences? = null
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { changed, _ -> refresh(changed, false) }
@@ -39,7 +40,9 @@ internal class ProcessConfiguration(
     }
 
     /** 接收经调用方 UID 校验的运行时推送，避免等待目标进程重新加载。 */
-    fun override(next: ModuleSettingsSnapshot) {
+    fun override(next: ModuleSettingsSnapshot, revision: Long) {
+        if (revision < overrideRevision) return
+        overrideRevision = revision
         isAvailable = true
         if (next == snapshot) return
         snapshot = next

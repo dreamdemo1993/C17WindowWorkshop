@@ -20,6 +20,8 @@ internal object SettingsPushCodec {
     fun encode(
         snapshot: ModuleSettingsSnapshot,
         includeToolIconOverrides: Boolean = true,
+        preserveToolIconOverrides: Boolean = false,
+        revision: Long = 0L,
     ): String =
         json.encodeToString(
             SettingsPushPayload(
@@ -42,10 +44,14 @@ internal object SettingsPushCodec {
                 pauseInLandscape = snapshot.pauseInLandscape,
                 pauseInGameMode = snapshot.pauseInGameMode,
                 toolIconOverrides = if (includeToolIconOverrides) snapshot.toolIconOverrides else emptyMap(),
+                preserveToolIconOverrides = preserveToolIconOverrides,
+                revision = revision,
             ),
         )
 
-    fun decode(raw: String?): ModuleSettingsSnapshot? {
+    fun decode(raw: String?): ModuleSettingsSnapshot? = decodeEnvelope(raw)?.snapshot
+
+    fun decodeEnvelope(raw: String?): SettingsPushEnvelope? {
         if (raw.isNullOrBlank() || raw.length > MAX_PUSH_CHARS) return null
         val payload = try {
             json.decodeFromString<SettingsPushPayload>(raw)
@@ -55,7 +61,7 @@ internal object SettingsPushCodec {
             return null
         }
         val bothDisabled = !payload.leftCornerEnabled && !payload.rightCornerEnabled
-        return ModuleSettingsSnapshot(
+        val snapshot = ModuleSettingsSnapshot(
             enabled = payload.enabled,
             leftCornerEnabled = if (bothDisabled) true else payload.leftCornerEnabled,
             rightCornerEnabled = if (bothDisabled) true else payload.rightCornerEnabled,
@@ -76,10 +82,15 @@ internal object SettingsPushCodec {
             pauseInGameMode = payload.pauseInGameMode,
             toolIconOverrides = payload.toolIconOverrides,
         )
+        return SettingsPushEnvelope(
+            snapshot = snapshot,
+            preserveToolIconOverrides = payload.preserveToolIconOverrides,
+            revision = payload.revision,
+        )
     }
 
-    /** 广播 extras 的安全上限（Binder 事务缓冲区约 1MB，留出余量）。 */
-    const val MAX_PUSH_CHARS = 600_000
+    /** 广播 extras 的安全上限（按 UTF-16 计约 600KB，给 Binder 事务留出余量）。 */
+    const val MAX_PUSH_CHARS = 300_000
 
     @Serializable
     private data class SettingsPushPayload(
@@ -98,5 +109,13 @@ internal object SettingsPushCodec {
         val pauseInLandscape: Boolean = ModulePreferences.DEFAULT_PAUSE_IN_LANDSCAPE,
         val pauseInGameMode: Boolean = ModulePreferences.DEFAULT_PAUSE_IN_GAME_MODE,
         val toolIconOverrides: Map<String, String> = emptyMap(),
+        val preserveToolIconOverrides: Boolean = false,
+        val revision: Long = 0L,
     )
 }
+
+internal data class SettingsPushEnvelope(
+    val snapshot: ModuleSettingsSnapshot,
+    val preserveToolIconOverrides: Boolean,
+    val revision: Long,
+)

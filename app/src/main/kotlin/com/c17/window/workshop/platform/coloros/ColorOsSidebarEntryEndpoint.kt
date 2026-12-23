@@ -61,6 +61,7 @@ internal class ColorOsSidebarEntryEndpoint(
                     ),
                     pinnedTargets = PinnedTargetCodec.decodeList(encoded),
                 ),
+                intent.getLongExtra(ModulePreferences.EXTRA_SETTINGS_REVISION, 0L),
             )
         }
     }
