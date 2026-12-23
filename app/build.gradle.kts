@@ -33,7 +33,7 @@ android {
         minSdk = 35
         targetSdk = 37
         //noinspection HighAppVersionCode
-        versionCode = 2026122403
+        versionCode = 2026122404
         versionName = "1.0"
 
         ndk {

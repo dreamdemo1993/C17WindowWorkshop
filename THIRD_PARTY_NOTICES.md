@@ -14,4 +14,13 @@ C17小窗工坊当前使用原创 Mist Blue 双层小窗图标，由本项目自
 
 ## 上游与声明
 
-C17小窗工坊是面向 ColorOS 的非官方独立修改版本，与魅族、Flyme、OPPO、ColorOS 及其关联方无关。上游项目 [Mangi-11/Flyna](https://github.com/Mangi-11/Flyna) 的版权与 GPL-3.0 许可继续保留。
+C17小窗工坊是 [Mangi-11/Flyna](https://github.com/Mangi-11/Flyna) 的 GPL-3.0 非官方独立 Fork，面向 ColorOS 提供小窗增强。它不是 Flyna 官方版本，也与魅族、Flyme、OPPO、ColorOS 及其关联方无关。
+
+上游项目的版权与 GPL-3.0 许可继续保留；本 Fork 的独立修改同样按 GPL-3.0 提供。Mist Blue 管理界面的视觉方向参考 [C17通知工坊](https://github.com/dreamdemo1993/C17NotifyWorkshop)，界面由本项目独立实现，未复制其源码或资源。
+
+## 相关链接
+
+- [C17小窗工坊 GitHub 仓库](https://github.com/dreamdemo1993/C17WindowWorkshop)
+- [上游 Mangi-11/Flyna](https://github.com/Mangi-11/Flyna)
+- [C17通知工坊](https://github.com/dreamdemo1993/C17NotifyWorkshop)
+- [GPL-3.0 许可证](https://github.com/dreamdemo1993/C17WindowWorkshop/blob/main/LICENSE)

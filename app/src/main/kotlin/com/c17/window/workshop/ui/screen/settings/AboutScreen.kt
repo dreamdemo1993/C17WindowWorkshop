@@ -3,7 +3,6 @@ package com.c17.window.workshop.ui.screen.settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,31 +77,51 @@ internal fun AboutScreen(onBack: () -> Unit) {
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "基于 Mangi-11/Flyna 的 GPL-3.0 非官方独立 Fork",
+                        color = colors.subText,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                    )
                     Spacer(Modifier.height(18.dp))
                 }
 
-                MistSectionTitle(title = "项目")
+                MistSectionTitle(title = "项目链接")
                 MistCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Column(modifier = Modifier.padding(8.dp)) {
-                        AboutLinkRow("项目主页", "github.com/dreamdemo1993/C17WindowWorkshop") {
-                            uriHandler.openUri("https://github.com/dreamdemo1993/C17WindowWorkshop")
-                        }
-                        AboutLinkRow("检查更新", "GitHub Releases") {
-                            uriHandler.openUri("https://github.com/dreamdemo1993/C17WindowWorkshop/releases")
-                        }
-                        AboutLinkRow("上游 Flyna", "github.com/Mangi-11/Flyna") {
-                            uriHandler.openUri("https://github.com/Mangi-11/Flyna")
+                        PROJECT_LINKS.forEach { (title, summary, url) ->
+                            AboutLinkRow(title, summary) { uriHandler.openUri(url) }
                         }
                     }
                 }
 
-                MistSectionTitle(title = "开源许可")
+                MistSectionTitle(title = "Fork 说明")
+                MistCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                    ) {
+                        AboutNoteRow("独立版本", "本应用不是 Flyna 官方版本，与魅族、Flyme、OPPO、ColorOS 及其关联方无关。")
+                        AboutNoteRow("身份隔离", "使用独立包名、独立签名和独立 LSPosed 授权，可与旧版 Flyna 同时安装。")
+                        AboutNoteRow("许可延续", "保留上游版权、GPL-3.0 许可证及第三方资源声明；本 Fork 的修改同样按 GPL-3.0 提供。")
+                        AboutNoteRow("界面参考", "Mist Blue 视觉方向参考 C17通知工坊，界面独立实现，未复制其源码或资源。")
+                    }
+                }
+
+                MistSectionTitle(title = "致谢")
                 MistCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Column(modifier = Modifier.padding(8.dp)) {
-                        OPEN_SOURCE_ITEMS.forEach { (name, url) ->
-                            AboutLinkRow(name, url.removePrefix("https://")) {
-                                uriHandler.openUri(url)
-                            }
+                        ACKNOWLEDGEMENT_LINKS.forEach { (title, summary, url) ->
+                            AboutLinkRow(title, summary) { uriHandler.openUri(url) }
+                        }
+                    }
+                }
+
+                MistSectionTitle(title = "开源组件")
+                MistCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        OPEN_SOURCE_ITEMS.forEach { (title, summary, url) ->
+                            AboutLinkRow(title, summary) { uriHandler.openUri(url) }
                         }
                     }
                 }
@@ -139,12 +158,90 @@ private fun AboutLinkRow(title: String, summary: String, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun AboutNoteRow(title: String, content: String) {
+    val colors = mistColors()
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = title,
+            color = colors.accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.widthIn(min = 64.dp),
+        )
+        Text(
+            text = content,
+            color = colors.text,
+            fontSize = 12.sp,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+private val PROJECT_LINKS = listOf(
+    Triple(
+        "GitHub 仓库",
+        "github.com/dreamdemo1993/C17WindowWorkshop",
+        "https://github.com/dreamdemo1993/C17WindowWorkshop",
+    ),
+    Triple(
+        "Releases / 检查更新",
+        "github.com/dreamdemo1993/C17WindowWorkshop/releases",
+        "https://github.com/dreamdemo1993/C17WindowWorkshop/releases",
+    ),
+    Triple(
+        "问题反馈",
+        "github.com/dreamdemo1993/C17WindowWorkshop/issues",
+        "https://github.com/dreamdemo1993/C17WindowWorkshop/issues",
+    ),
+    Triple(
+        "更新日志",
+        "CHANGELOG.md",
+        "https://github.com/dreamdemo1993/C17WindowWorkshop/blob/main/CHANGELOG.md",
+    ),
+    Triple(
+        "第三方资源声明",
+        "THIRD_PARTY_NOTICES.md",
+        "https://github.com/dreamdemo1993/C17WindowWorkshop/blob/main/THIRD_PARTY_NOTICES.md",
+    ),
+    Triple(
+        "GPL-3.0 许可证",
+        "LICENSE",
+        "https://github.com/dreamdemo1993/C17WindowWorkshop/blob/main/LICENSE",
+    ),
+)
+
+private val ACKNOWLEDGEMENT_LINKS = listOf(
+    Triple(
+        "Mangi-11/Flyna（上游项目）",
+        "github.com/Mangi-11/Flyna",
+        "https://github.com/Mangi-11/Flyna",
+    ),
+    Triple(
+        "C17通知工坊（Mist Blue 参考）",
+        "github.com/dreamdemo1993/C17NotifyWorkshop",
+        "https://github.com/dreamdemo1993/C17NotifyWorkshop",
+    ),
+    Triple(
+        "Flyme（交互设计灵感）",
+        "www.flyme.com",
+        "https://www.flyme.com/",
+    ),
+)
+
 private val OPEN_SOURCE_ITEMS = listOf(
-    "libxposed API" to "https://github.com/libxposed/api",
-    "libxposed Service" to "https://github.com/libxposed/service",
-    "Miuix" to "https://github.com/compose-miuix-ui/miuix",
-    "DexKit" to "https://github.com/LuckyPray/DexKit",
-    "AndroidX" to "https://github.com/androidx/androidx",
-    "Kotlin" to "https://github.com/JetBrains/kotlin",
-    "kotlinx.serialization" to "https://github.com/Kotlin/kotlinx.serialization",
+    Triple("libxposed API", "github.com/libxposed/api", "https://github.com/libxposed/api"),
+    Triple("libxposed Service", "github.com/libxposed/service", "https://github.com/libxposed/service"),
+    Triple("Miuix", "github.com/compose-miuix-ui/miuix", "https://github.com/compose-miuix-ui/miuix"),
+    Triple("DexKit", "github.com/LuckyPray/DexKit", "https://github.com/LuckyPray/DexKit"),
+    Triple("AndroidX", "github.com/androidx/androidx", "https://github.com/androidx/androidx"),
+    Triple("Kotlin", "github.com/JetBrains/kotlin", "https://github.com/JetBrains/kotlin"),
+    Triple(
+        "kotlinx.serialization",
+        "github.com/Kotlin/kotlinx.serialization",
+        "https://github.com/Kotlin/kotlinx.serialization",
+    ),
 )
