@@ -15,14 +15,14 @@
     </queries>
 
     <application
-        android:name=".FlynaApplication"
+        android:name=".WorkshopApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Flyna">
+        android:theme="@style/Theme.C17WindowWorkshop">
 
         <!-- 启用 ColorOS 原生 UXIcon 引擎，使应用图标与系统桌面、设置保持一致的圆角、底托与图标包 -->
         <meta-data

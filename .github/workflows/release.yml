@@ -1,0 +1,61 @@
+name: C17WindowWorkshop Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.2 build-tools;37.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify tag and secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${{ secrets.C17_SIGNING_STORE_BASE64 }}"
+          test -n "${{ secrets.C17_SIGNING_STORE_PASSWORD }}"
+          test -n "${{ secrets.C17_SIGNING_KEY_ALIAS }}"
+          test -n "${{ secrets.C17_SIGNING_KEY_PASSWORD }}"
+          echo "${{ secrets.C17_SIGNING_STORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/c17-window-workshop.p12"
+          chmod 600 "$RUNNER_TEMP/c17-window-workshop.p12"
+      - name: Test
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --no-watch-fs
+      - name: Lint
+        run: ./gradlew :app:lintDebug --no-daemon --no-watch-fs
+      - name: Signed release build
+        env:
+          C17_SIGNING_STORE_FILE: ${{ runner.temp }}/c17-window-workshop.p12
+          C17_SIGNING_STORE_PASSWORD: ${{ secrets.C17_SIGNING_STORE_PASSWORD }}
+          C17_SIGNING_KEY_ALIAS: ${{ secrets.C17_SIGNING_KEY_ALIAS }}
+          C17_SIGNING_KEY_PASSWORD: ${{ secrets.C17_SIGNING_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --no-daemon --no-watch-fs
+      - name: Verify APK identity and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$APK" | grep "package: name='com.c17.window.workshop'"
+          cp "$APK" C17WindowWorkshop.apk
+          sha256sum C17WindowWorkshop.apk > C17WindowWorkshop.apk.sha256
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            C17WindowWorkshop.apk
+            C17WindowWorkshop.apk.sha256
+          generate_release_notes: true

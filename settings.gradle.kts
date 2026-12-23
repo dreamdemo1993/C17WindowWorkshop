@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Flyna"
+rootProject.name = "C17WindowWorkshop"
 include(":app")
  

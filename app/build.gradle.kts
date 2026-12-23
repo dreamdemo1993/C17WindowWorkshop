@@ -1,11 +1,27 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
+val c17LocalSigning = Properties().apply {
+    val local = rootProject.file("../signing/signing.properties")
+    if (local.isFile) local.inputStream().use { load(it) }
+}
+val c17StoreFile = providers.environmentVariable("C17_SIGNING_STORE_FILE").orNull
+    ?: c17LocalSigning.getProperty("storeFile")?.let { rootProject.file("../signing").resolve(it).path }
+val c17StorePassword = providers.environmentVariable("C17_SIGNING_STORE_PASSWORD").orNull
+    ?: c17LocalSigning.getProperty("storePassword")
+val c17KeyAlias = providers.environmentVariable("C17_SIGNING_KEY_ALIAS").orNull
+    ?: c17LocalSigning.getProperty("keyAlias")
+val c17KeyPassword = providers.environmentVariable("C17_SIGNING_KEY_PASSWORD").orNull
+    ?: c17LocalSigning.getProperty("keyPassword")
+val hasC17Signing = listOf(c17StoreFile, c17StorePassword, c17KeyAlias, c17KeyPassword).all { !it.isNullOrBlank() }
+
 android {
-    namespace = "io.github.mangi.flyna"
+    namespace = "com.c17.window.workshop"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -13,20 +29,35 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.mangi.flyna"
+        applicationId = "com.c17.window.workshop"
         minSdk = 35
         targetSdk = 37
         //noinspection HighAppVersionCode
-        versionCode = 2026122301
-        versionName = "0.2.4"
+        versionCode = 2026122400
+        versionName = "1.0"
 
         ndk {
             abiFilters += "arm64-v8a"
         }
     }
 
+    signingConfigs {
+        if (hasC17Signing) {
+            create("release") {
+                storeFile = file(c17StoreFile!!)
+                storePassword = c17StorePassword
+                keyAlias = c17KeyAlias
+                keyPassword = c17KeyPassword
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasC17Signing) signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
             }
@@ -58,7 +89,7 @@ androidComponents {
         val suffix = if (variant.buildType == "debug") "-Debug" else ""
         variant.outputs.forEach { output ->
             output.outputFileName.set(
-                output.versionName.map { version -> "Flyna-v$version$suffix.apk" },
+                output.versionName.map { version -> "C17WindowWorkshop-v$version$suffix.apk" },
             )
         }
     }
