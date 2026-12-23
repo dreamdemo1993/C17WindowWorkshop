@@ -1,5 +1,6 @@
 package com.c17.window.workshop.ui.screen.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -31,22 +32,17 @@ import com.c17.window.workshop.config.ModulePreferences
 import com.c17.window.workshop.config.OutsideTapCloseMode
 import com.c17.window.workshop.config.TriggerShape
 import com.c17.window.workshop.framework.FrameworkConnectionState
-import com.c17.window.workshop.ui.component.AdaptiveTopAppBar
 import com.c17.window.workshop.ui.component.CardItem
 import com.c17.window.workshop.ui.component.CornerTriggerPreviewState
 import com.c17.window.workshop.ui.component.LocalPageBackdrop
-import com.c17.window.workshop.ui.component.TopBarBackdropProvider
-import com.c17.window.workshop.ui.component.captureBackdrop
 import com.c17.window.workshop.ui.component.groupedCardItems
 import com.c17.window.workshop.ui.component.horizontalCutoutPadding
-import com.c17.window.workshop.ui.component.overScrollVertical
-import com.c17.window.workshop.ui.component.rememberBlurBackdrop
 import com.c17.window.workshop.ui.theme.ThemeColorMode
 import com.c17.window.workshop.ui.theme.ThemeConfig
 import com.c17.window.workshop.ui.theme.MistTopBar
+import com.c17.window.workshop.ui.theme.mistColors
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -65,7 +61,6 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun SettingsScreen(
@@ -86,8 +81,7 @@ internal fun SettingsScreen(
     onNavigateTheme: () -> Unit,
     onNavigateAbout: () -> Unit,
 ) {
-    val scrollBehavior = MiuixScrollBehavior()
-    val backdrop = rememberBlurBackdrop()
+    val listState = rememberLazyListState()
     val pageBackdrop = LocalPageBackdrop.current
     val featuresEnabled = state.canChangeSettings && state.settings.enabled
 
@@ -133,16 +127,14 @@ internal fun SettingsScreen(
         },
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .captureBackdrop(backdrop)
-                .horizontalCutoutPadding()
-                .scrollEndHaptic()
-                .overScrollVertical(scrollBehavior)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                .background(mistColors().background)
+                .horizontalCutoutPadding(),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
-                bottom = bottomPadding + 24.dp,
+                bottom = maxOf(bottomPadding, innerPadding.calculateBottomPadding()) + 8.dp,
             ),
             overscrollEffect = null,
         ) {

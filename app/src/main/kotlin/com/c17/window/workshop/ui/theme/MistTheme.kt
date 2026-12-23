@@ -24,6 +24,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -281,25 +282,27 @@ internal fun MistNavigationBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = mistColors()
+    val shape = RoundedCornerShape(31.dp)
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(28.dp))
+            .shadow(18.dp, shape, clip = false)
+            .clip(shape)
             .background(colors.navBackground)
-            .border(1.dp, colors.cardBorder, RoundedCornerShape(28.dp))
+            .border(1.dp, colors.cardBorder, shape)
             .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, item ->
             val selected = index == selectedIndex
-            Column(
+            Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(23.dp))
                     .background(if (selected) colors.navSelected else Color.Transparent)
                     .clickable { onSelect(index) }
-                    .padding(vertical = 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(vertical = 11.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = item.icon,
@@ -307,12 +310,13 @@ internal fun MistNavigationBar(
                     tint = if (selected) colors.accent else colors.subText,
                     modifier = Modifier.size(22.dp),
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
                     text = item.label.orEmpty(),
                     color = if (selected) colors.accent else colors.subText,
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
                 )
             }
         }

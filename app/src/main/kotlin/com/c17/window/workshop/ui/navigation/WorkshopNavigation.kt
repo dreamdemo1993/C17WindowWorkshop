@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
@@ -454,22 +455,28 @@ private fun MainTabHost(
                 modifier = Modifier.fillMaxSize(),
                 popupHost = {},
                 bottomBar = {
-                    Box(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .navigationBarsPadding(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        MistNavigationBar(
-                            items = glassNavItems,
-                            selectedIndex = mainPagerState.selectedPage,
-                            onSelect = { mainPagerState.animateToPage(it) },
+                        val navigationWidth = minOf(maxWidth * 0.82f, 330.dp)
+                        Box(
                             modifier = Modifier
-                                .widthIn(max = 360.dp)
                                 .fillMaxWidth()
-                                .graphicsLayer { alpha = navBarAlphaState.value },
-                        )
+                                .padding(top = 6.dp, bottom = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            MistNavigationBar(
+                                items = glassNavItems,
+                                selectedIndex = mainPagerState.selectedPage,
+                                onSelect = { mainPagerState.animateToPage(it) },
+                                modifier = Modifier
+                                    .width(navigationWidth)
+                                    .graphicsLayer { alpha = navBarAlphaState.value },
+                            )
+                        }
                     }
                 },
             ) { padding ->
