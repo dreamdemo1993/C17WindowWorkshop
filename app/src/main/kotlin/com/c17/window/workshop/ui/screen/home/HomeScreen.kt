@@ -156,7 +156,7 @@ internal fun HomeScreen(
                 MistSectionTitle(title = "快捷项", trailing = "${pinnedLabels.size} / 6")
                 MistCard(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    onClick = onOpenPinnedApps,
+                    onClick = if (pinnedLabels.isEmpty()) onOpenPinnedApps else null,
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         if (pinnedLabels.isEmpty()) {
@@ -178,8 +178,6 @@ internal fun HomeScreen(
                                 }
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text(text = "管理快捷项  ›", color = colors.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
 

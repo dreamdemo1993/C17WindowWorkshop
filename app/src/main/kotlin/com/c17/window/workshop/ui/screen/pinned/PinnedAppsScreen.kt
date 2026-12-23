@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -83,6 +85,7 @@ import com.c17.window.workshop.ui.component.horizontalCutoutPadding
 import com.c17.window.workshop.ui.component.overScrollVertical
 import com.c17.window.workshop.ui.component.rememberBlurBackdrop
 import com.c17.window.workshop.ui.component.rememberIsWideScreen
+import com.c17.window.workshop.ui.theme.mistColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -107,7 +110,6 @@ import top.yukonga.miuix.kmp.icon.glass.Close
 import top.yukonga.miuix.kmp.icon.glass.Edit
 import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.icon.glass.Search
-import top.yukonga.miuix.kmp.icon.glass.RotateLeft
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -219,6 +221,8 @@ internal fun PinnedAppsScreen(
 
     val appsTabLabel = stringResource(R.string.pinned_tab_apps)
     val shortcutsTabLabel = stringResource(R.string.pinned_tab_shortcuts)
+    val colors = mistColors()
+    val refreshingCatalog = sidebarCatalog.status == SidebarCatalogStatus.Loading
     val tabLabels = remember(appsTabLabel, shortcutsTabLabel) {
         listOf(appsTabLabel, shortcutsTabLabel)
     }
@@ -236,12 +240,21 @@ internal fun PinnedAppsScreen(
                         blurEnabled = blurEnabled,
                     ) { searchBarAlpha.value },
                     actions = {
-                        TopBarIconButton(
-                            onClick = { refreshCatalog(true) },
-                            glassIcon = MiuixIcons.Glass.RotateLeft,
-                            contentDescription = "刷新侧边栏目录",
-                            enabled = true,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable(enabled = !refreshingCatalog) { refreshCatalog(true) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (refreshingCatalog) "刷新中…" else "刷新侧边栏",
+                                color = if (refreshingCatalog) colors.subText else colors.accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                        }
                         TopBarIconButton(
                             onClick = { searchExpanded = true },
                             glassIcon = MiuixIcons.Glass.Search,
