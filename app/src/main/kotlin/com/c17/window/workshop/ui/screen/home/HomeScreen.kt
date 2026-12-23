@@ -91,7 +91,7 @@ internal fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = bottomPadding + 16.dp),
+                .padding(bottom = bottomPadding + 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp)) {

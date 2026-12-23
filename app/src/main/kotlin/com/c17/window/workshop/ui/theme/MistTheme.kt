@@ -283,7 +283,6 @@ internal fun MistNavigationBar(
     val colors = mistColors()
     Row(
         modifier = modifier
-            .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(colors.navBackground)
             .border(1.dp, colors.cardBorder, RoundedCornerShape(28.dp))

@@ -142,7 +142,7 @@ internal fun SettingsScreen(
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
-                bottom = bottomPadding,
+                bottom = bottomPadding + 24.dp,
             ),
             overscrollEffect = null,
         ) {

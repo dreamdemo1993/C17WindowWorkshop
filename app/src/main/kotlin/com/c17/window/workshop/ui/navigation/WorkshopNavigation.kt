@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
@@ -452,15 +454,23 @@ private fun MainTabHost(
                 modifier = Modifier.fillMaxSize(),
                 popupHost = {},
                 bottomBar = {
-                    MistNavigationBar(
-                        items = glassNavItems,
-                        selectedIndex = mainPagerState.selectedPage,
-                        onSelect = { mainPagerState.animateToPage(it) },
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .graphicsLayer { alpha = navBarAlphaState.value },
-                    )
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MistNavigationBar(
+                            items = glassNavItems,
+                            selectedIndex = mainPagerState.selectedPage,
+                            onSelect = { mainPagerState.animateToPage(it) },
+                            modifier = Modifier
+                                .widthIn(max = 360.dp)
+                                .fillMaxWidth()
+                                .graphicsLayer { alpha = navBarAlphaState.value },
+                        )
+                    }
                 },
             ) { padding ->
                 pagerContent(

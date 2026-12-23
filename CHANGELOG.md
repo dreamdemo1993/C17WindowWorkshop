@@ -12,6 +12,7 @@
 - 修复扇形滑选在旧保持半径内不能切换到相邻图标的问题。
 - 修复退场超时可能残留遮罩、设置广播接收器生命周期及 Launcher 缓存替换的 Windows 兼容问题。
 - 新增独立长期签名配置与 GitHub Actions 测试/签名发布工作流（签名私钥不入库）。
+- 修复设置页底部无法滚动到底的问题；底部导航改为居中悬浮胶囊，增加系统导航栏安全区和底部留白。
 - 保留四个作用域：`system`、`com.android.systemui`、`com.android.launcher`、`com.coloros.smartsidebar`。
 - 保留纯原生扇形菜单视觉与动画，不在系统进程中加载 Compose。
 
