@@ -1,7 +1,14 @@
 package com.c17.window.workshop.ui.screen.pinned
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -28,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +46,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -110,6 +115,7 @@ import top.yukonga.miuix.kmp.icon.glass.Close
 import top.yukonga.miuix.kmp.icon.glass.Edit
 import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.icon.glass.Search
+import top.yukonga.miuix.kmp.icon.glass.RotateLeft
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -223,6 +229,15 @@ internal fun PinnedAppsScreen(
     val shortcutsTabLabel = stringResource(R.string.pinned_tab_shortcuts)
     val colors = mistColors()
     val refreshingCatalog = sidebarCatalog.status == SidebarCatalogStatus.Loading
+    val refreshRotation by rememberInfiniteTransition(label = "refreshRotation").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "refreshRotation",
+    )
     val tabLabels = remember(appsTabLabel, shortcutsTabLabel) {
         listOf(appsTabLabel, shortcutsTabLabel)
     }
@@ -240,21 +255,19 @@ internal fun PinnedAppsScreen(
                         blurEnabled = blurEnabled,
                     ) { searchBarAlpha.value },
                     actions = {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable(enabled = !refreshingCatalog) { refreshCatalog(true) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (refreshingCatalog) "刷新中…" else "刷新侧边栏",
-                                color = if (refreshingCatalog) colors.subText else colors.accent,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                            )
-                        }
+                        TopBarIconButton(
+                            onClick = {
+                                Toast.makeText(context, "正在刷新侧边栏目录", Toast.LENGTH_SHORT).show()
+                                refreshCatalog(true)
+                            },
+                            glassIcon = MiuixIcons.Glass.RotateLeft,
+                            contentDescription = "刷新侧边栏目录",
+                            enabled = !refreshingCatalog,
+                            tint = if (refreshingCatalog) colors.subText else colors.accent,
+                            iconModifier = Modifier.graphicsLayer {
+                                rotationZ = if (refreshingCatalog) refreshRotation else 0f
+                            },
+                        )
                         TopBarIconButton(
                             onClick = { searchExpanded = true },
                             glassIcon = MiuixIcons.Glass.Search,

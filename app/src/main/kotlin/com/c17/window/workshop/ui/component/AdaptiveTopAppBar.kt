@@ -124,8 +124,10 @@ internal fun TopBarIconButton(
     contentDescription: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    tint: Color? = null,
+    iconModifier: Modifier = Modifier,
 ) {
-    val tint = if (enabled) {
+    val resolvedTint = tint ?: if (enabled) {
         MiuixTheme.colorScheme.onSurface
     } else {
         MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f)
@@ -137,8 +139,8 @@ internal fun TopBarIconButton(
         Icon(
             imageVector = glassIcon,
             contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(28.dp),
+            tint = resolvedTint,
+            modifier = iconModifier.size(28.dp),
         )
     }
 }
